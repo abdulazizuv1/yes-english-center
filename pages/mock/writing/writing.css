@@ -1,0 +1,56 @@
+/* ═══════════════════════════════════════════════════════════════════
+   IELTS Academic Writing, laid out like the computer-delivered test.
+   The look is the reading test's (../reading/test.css): the task on the
+   left where the passage would be, the answer on the right. This file
+   adds only what writing has of its own: the answer box and its word
+   count, the task's picture, and the part bar's word counts.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* the task */
+.cd-prompt { line-height: 1.6; }
+.cd-prompt p { margin: 0 0 1em; }
+.cd-prompt-figure { margin: 6px 0 18px; }
+.cd-prompt-figure img {
+  display: block;
+  max-width: 100%; height: auto;
+  border: 1px solid var(--line);
+  background: #fff;   /* a chart stays readable in the dark colour schemes */
+}
+
+/* the answer: the box fills the pane, the word count sits under it */
+.cd-answer {
+  flex: 1 1 0;
+  display: flex; flex-direction: column;
+  padding: 14px 16px 10px;
+  overflow: hidden;
+}
+.cd-essay {
+  flex: 1 1 auto;
+  width: 100%; min-height: 0;
+  resize: none;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong); border-radius: 2px;
+  background: var(--field); color: var(--fg);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: var(--fs);
+  line-height: 1.6;
+}
+.cd-essay:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.cd-wordcount {
+  flex: 0 0 auto;
+  padding: 8px 2px 0;
+  font-size: 15px;
+  color: var(--muted);
+  text-align: right;
+}
+.cd-wordcount strong { color: var(--fg); font-variant-numeric: tabular-nums; }
+
+/* the part bar: each part with its word count, the one on screen highlighted */
+.cd-writing .cd-part.is-active .cd-part-btn { border-color: var(--accent); background: var(--accent-soft); cursor: default; padding-right: 12px; }
+.cd-writing .cd-part.is-active .cd-part-count { display: inline; color: var(--fg); }
+
+/* small screens: the task above, the answer below, both inside the page */
+@media (max-width: 860px) {
+  .cd-prompt { max-height: 40%; }
+  .cd-answer { flex: 1 1 auto; min-height: 0; padding: 10px; }
+}

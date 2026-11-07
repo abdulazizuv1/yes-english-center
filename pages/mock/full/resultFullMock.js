@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { reviewFromStored, scoreNotice } from "../engine/index.js?v=3.5";
+import { reviewFromStored, scoreNotice } from "../engine/index.js?v=3.6";
 
 
 const app = initializeApp(firebaseConfig);
@@ -79,7 +79,7 @@ async function initializeResult() {
   } catch (error) {
     console.error("❌ Error loading result:", error);
     alert("Error loading result: " + error.message);
-    window.location.href = "/pages/mock.html";
+    window.location.href = "/pages/dashboard/#/fullmock";
   }
 }
 
@@ -387,8 +387,8 @@ window.addEventListener("load", async () => {
   });
 
   if (!user) {
-    alert("🔒 Please login first to view results");
-    window.location.href = "/";
+    // not signed in: the home page opens its sign-in dialog and sends the student back here
+    window.location.replace(`/?login=1&next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
     return;
   }
 

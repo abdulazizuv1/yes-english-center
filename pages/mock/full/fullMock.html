@@ -4,210 +4,98 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IELTS Full Mock Test</title>
-    <link rel="stylesheet" href="./fullMock.css?v=3.5" />
-    <link rel="stylesheet" href="../engine/engine.css?v=3.5" />
+    <!-- the computer-delivered look is the reading test's; fullMock.css adds the part list -->
+    <link rel="stylesheet" href="../reading/test.css?v=3.6" />
+    <link rel="stylesheet" href="./fullMock.css?v=3.6" />
     <link rel="icon" href="/image/logo_copy.png" />
   </head>
-  <body>
-    <!-- Header -->
-    <div class="test-header">
-      <div class="test-title" id="testTitle">
-        IELTS Full Mock Test - Listening
-      </div>
-      <div class="timer-section">
-        <div id="timer">Time left: <span id="time">40:00</span></div>
-        <div class="stage-indicator" id="stageIndicator">Stage 1 of 3</div>
-        <button class="clear-btn" id="clearBtn" onclick="clearAllAnswers()">Clear</button>
-        <button class="review-btn" onclick="openReview()">Review</button>
-      </div>
-    </div>
-
-    <!-- Main Content -->
-    <div class="main-content">
-      <!-- Listening Stage -->
-      <div class="stage-content listening-stage" id="listeningStage">
-        <!-- Audio bar (full-width, sticky top) -->
-        <div class="audio-bar" id="audio-container">
-          <div class="audio-placeholder">🎧 Audio will start when the section loads</div>
-        </div>
-        <!-- Questions (full width) -->
-        <div class="listening-questions-panel">
-          <div id="listening-questions" data-zone="questions">Loading questions...</div>
-        </div>
-      </div>
-
-      <!-- Reading Stage -->
-      <div class="stage-content" id="readingStage" style="display: none">
-        <!-- Passage Panel -->
-        <div class="passage-panel">
-          <h2 class="passage-title" id="passageTitle">Passage Title</h2>
-          <div class="passage-instructions" id="passageInstructions">
-            Instructions
+  <body class="ielts loading" data-size="standard" data-contrast="bw">
+    <!-- The full mock's own page: what the sitting is, where it has got to,
+         and the way in. The three parts run in the listening, reading and
+         writing pages (see flow.js). -->
+    <div class="cd-intro" id="introModal" hidden>
+      <div class="cd-intro-card" role="main" aria-labelledby="introTitle">
+        <header class="cd-intro-head">
+          <img src="/image/logo.webp" alt="YES English Center" />
+          <div>
+            <h1 id="introTitle">IELTS Full Mock Test</h1>
+            <p data-intro="title"></p>
           </div>
-          <div class="passage-text" id="passageText" data-zone="passage">Passage content...</div>
-        </div>
-        <!-- Questions Panel -->
-        <div class="questions-panel">
-          <div id="reading-questions" data-zone="questions">Loading questions...</div>
-        </div>
-      </div>
+        </header>
+        <p class="cd-intro-time">Time: <strong>about 2 hours 40 minutes</strong></p>
 
-      <!-- Writing Stage -->
-      <div class="stage-content" id="writingStage" style="display: none">
-        <div class="writing-container">
-          <!-- Task 1 -->
-          <div class="writing-task" id="task1Container">
-            <div class="task-header">
-              <h3>Writing Task 1</h3>
-              <div class="task-timer">Recommended time: 20 minutes</div>
-            </div>
-            <div class="task-content">
-              <div class="task-question" id="task1Question">
-                Task 1 question will appear here
-              </div>
-              <div class="task-image" id="task1Image"></div>
-              <div class="writing-area">
-                <div class="word-count">
-                  Words: <span id="task1WordCount">0</span>
-                </div>
-                <textarea
-                  id="task1Answer"
-                  placeholder="Write your response here..."
-                  rows="15"
-                ></textarea>
-              </div>
-            </div>
-          </div>
+        <section>
+          <h2>The test</h2>
+          <ol class="fm-parts" id="fmParts">
+            <li data-stage="listening">
+              <span class="fm-part-num">1</span>
+              <span class="fm-part-name">Listening</span>
+              <span class="fm-part-time">about 30 minutes</span>
+              <span class="fm-part-state"></span>
+            </li>
+            <li data-stage="reading">
+              <span class="fm-part-num">2</span>
+              <span class="fm-part-name">Reading</span>
+              <span class="fm-part-time">1 hour</span>
+              <span class="fm-part-state"></span>
+            </li>
+            <li data-stage="writing">
+              <span class="fm-part-num">3</span>
+              <span class="fm-part-name">Writing</span>
+              <span class="fm-part-time">1 hour</span>
+              <span class="fm-part-state"></span>
+            </li>
+          </ol>
+        </section>
 
-          <!-- Task 2 -->
-          <div class="writing-task" id="task2Container">
-            <div class="task-header">
-              <h3>Writing Task 2</h3>
-              <div class="task-timer">Recommended time: 40 minutes</div>
-            </div>
-            <div class="task-content">
-              <div class="task-question" id="task2Question">
-                Task 2 question will appear here
-              </div>
-              <div class="writing-area">
-                <div class="word-count">
-                  Words: <span id="task2WordCount">0</span>
-                </div>
-                <textarea
-                  id="task2Answer"
-                  placeholder="Write your response here..."
-                  rows="20"
-                ></textarea>
-              </div>
-            </div>
-          </div>
+        <section>
+          <h2>Information for candidates</h2>
+          <ul>
+            <li>The three parts run one after another without a break, as in the exam.</li>
+            <li>Each part begins with its own instructions. Its clock starts when you press <b>Start test</b> there.</li>
+            <li>The recording in the listening part plays once only. Nothing can be paused.</li>
+            <li>When a part is over you go straight on to the next one, and you cannot go back to it.</li>
+            <li>Everything you do is saved on this computer as you go: a refresh or a lost connection loses nothing.</li>
+            <li>Your result is sent when the writing part ends.</li>
+          </ul>
+        </section>
+
+        <p class="fm-progress" id="fmProgress" hidden></p>
+
+        <div class="cd-intro-actions">
+          <a class="cd-btn" href="/pages/dashboard/#/fullmock">Back to the dashboard</a>
+          <button type="button" class="cd-btn primary" id="startBtn" disabled>Start the full mock</button>
         </div>
       </div>
     </div>
 
-    <!-- Question Navigation - MOVED TO BOTTOM -->
-    <div class="question-nav" id="questionNav">
-      <!-- Navigation will be dynamically generated -->
-    </div>
-
-    <!-- Bottom Controls -->
-    <div class="bottom-controls">
-      <button class="control-btn btn-back" id="backBtn" style="display: none">
-        ← Back
-      </button>
-      <div class="stage-info">
-        <span id="sectionIndicator">Section 1 of 4</span>
-      </div>
-      <div class="control-buttons">
-        <button class="control-btn btn-next" id="nextBtn">Next →</button>
-        <button
-          class="control-btn btn-finish-stage"
-          id="finishStageBtn"
-          style="display: none"
-        >
-          Finish Listening
-        </button>
-        <button
-          class="control-btn btn-finish"
-          id="finishBtn"
-          style="display: none"
-        >
-          Submit Test
-        </button>
-      </div>
-    </div>
-
-    <!-- PIN Entry Modal -->
-    <div class="modal-overlay" id="pinModal" style="display: none; z-index: 10000; backdrop-filter: blur(10px); background: rgba(15, 23, 42, 0.7);">
-      <div class="modal-content" style="background: white; border-radius: 16px; padding: 2.5rem; width: 100%; max-width: 400px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); text-align: center; position: relative; overflow: hidden; margin:auto;">
-        <div style="position: absolute; top: 0; left: 0; right: 0; height: 6px; background: linear-gradient(90deg, #3b82f6, #ec4899);"></div>
-        
-        <div style="width: 64px; height: 64px; background: #eff6ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem;">
-          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-        </div>
-        
-        <h2 style="font-size: 1.5rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem; font-family: 'Montserrat', sans-serif;">Test Protected</h2>
-        <p style="color: #64748b; font-size: 0.95rem; margin-bottom: 2rem; line-height: 1.5;">This Full Mock test requires a 6-digit access PIN to continue.</p>
-        
-        <div style="display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 1.5rem;" id="pinInputContainer">
-          <input type="text" maxlength="1" class="pin-digit" style="width: 45px; height: 55px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 8px; font-weight: 600; color: #0f172a; transition: all 0.2s; outline: none;" />
-          <input type="text" maxlength="1" class="pin-digit" style="width: 45px; height: 55px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 8px; font-weight: 600; color: #0f172a; transition: all 0.2s; outline: none;" />
-          <input type="text" maxlength="1" class="pin-digit" style="width: 45px; height: 55px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 8px; font-weight: 600; color: #0f172a; transition: all 0.2s; outline: none;" />
-          <input type="text" maxlength="1" class="pin-digit" style="width: 45px; height: 55px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 8px; font-weight: 600; color: #0f172a; transition: all 0.2s; outline: none;" />
-          <input type="text" maxlength="1" class="pin-digit" style="width: 45px; height: 55px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 8px; font-weight: 600; color: #0f172a; transition: all 0.2s; outline: none;" />
-          <input type="text" maxlength="1" class="pin-digit" style="width: 45px; height: 55px; font-size: 1.5rem; text-align: center; border: 2px solid #e2e8f0; border-radius: 8px; font-weight: 600; color: #0f172a; transition: all 0.2s; outline: none;" />
-        </div>
-        
-        <p id="pinErrorMsg" style="color: #ef4444; font-size: 0.875rem; min-height: 1.25rem; margin-bottom: 1.5rem; font-weight: 500;"></p>
-        
-        <div style="display: flex; gap: 1rem;">
-          <button id="cancelPinBtn" style="flex: 1; padding: 0.75rem; background: #f1f5f9; color: #475569; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s;">Go Back</button>
-          <button id="submitPinBtn" style="flex: 2; padding: 0.75rem; background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.3);">Access Test</button>
+    <!-- ═══ access PIN ═══ -->
+    <div class="cd-modal" id="pinModal" hidden>
+      <div class="cd-dialog" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+        <h2 id="pinTitle">Access PIN required</h2>
+        <p>This test is protected. Enter the 6-digit PIN your teacher gave you.</p>
+        <input type="text" id="pinInput" class="cd-pin" maxlength="6" inputmode="numeric" autocomplete="off" aria-label="Access PIN" />
+        <p class="cd-error" id="pinError" hidden>Incorrect PIN. Please try again.</p>
+        <div class="cd-dialog-actions">
+          <button type="button" class="cd-btn" data-pin="cancel">Back</button>
+          <button type="button" class="cd-btn primary" id="pinConfirm">Continue</button>
         </div>
       </div>
     </div>
 
-    <!-- Appears as soon as text is selected (or a highlight is clicked) -->
-    <div class="mark-menu" id="markMenu" role="menu" aria-label="Highlight options" hidden>
-      <button type="button" data-act="highlight" role="menuitem"><span class="mm-swatch" aria-hidden="true"></span>Highlight</button>
-      <button type="button" data-act="note" role="menuitem"><span class="mm-note" aria-hidden="true"></span>Note</button>
-      <button type="button" data-act="editnote" role="menuitem"><span class="mm-note" aria-hidden="true"></span>Edit note</button>
-      <button type="button" data-act="clear" role="menuitem"><span class="mm-clear" aria-hidden="true"></span>Clear highlight</button>
-      <button type="button" data-act="clearall" role="menuitem">Clear all</button>
-    </div>
-
-    <div class="note-pop" id="notePop" hidden>
-      <textarea rows="4" placeholder="Type your note"></textarea>
-      <div class="note-actions">
-        <button type="button" data-note="delete">Delete</button>
-        <button type="button" data-note="save">Save</button>
-      </div>
-    </div>
-
-    <!-- Stage Transition Modal -->
-    <div class="modal-overlay" id="stageTransitionModal" style="display: none">
-      <div class="modal-content">
-        <h3 id="modalTitle">Listening Complete!</h3>
-        <p id="modalMessage">
-          You have completed the listening section. Ready to start reading?
-        </p>
-        <div class="modal-buttons">
-          <button class="control-btn btn-next" id="continueToNextStage">
-            Continue to Reading
-          </button>
+    <div class="cd-modal" id="loadError" hidden>
+      <div class="cd-dialog" role="alertdialog" aria-modal="true">
+        <h2>The test did not open</h2>
+        <p></p>
+        <div class="cd-dialog-actions">
+          <a class="cd-btn" href="/pages/dashboard/#/fullmock">Dashboard</a>
+          <button type="button" class="cd-btn primary" onclick="location.reload()">Refresh</button>
         </div>
       </div>
     </div>
-    <div class="loading-modal" id="loadingModal">
-      <div class="loading-modal-content">
-        <div class="loading-spinner"></div>
-        <h2>Submitting Your Results</h2>
-        <p>Please wait while we process your full mock test...</p>
-      </div>
-    </div>
-    <script type="module" src="fullMock.js?v=3.5"></script>
+
+    <div class="cd-loading" aria-hidden="true"><span class="cd-spinner"></span> Loading the test…</div>
+
+    <script type="module" src="fullMock.js?v=3.6"></script>
   </body>
 </html>

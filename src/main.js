@@ -6,20 +6,20 @@
 
 // Firebase imports
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { firebaseConfig } from "../config.js?v=20261004";
+import { firebaseConfig } from "../config.js?v=20261108";
 
 // Module imports
-import * as Auth from './modules/auth/auth.js?v=20261004';
-import * as AuthUI from './modules/auth/auth-ui.js?v=20261004';
-import * as DataLoader from './modules/data/data-loader.js?v=20261004';
-import * as UIRenderer from './modules/ui/renderer.js?v=20261004';
-import * as Skeleton from './modules/ui/skeleton.js?v=20261004';
-import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261004';
-import * as Language from './modules/language/language.js?v=20261004';
-import * as Helpers from './modules/utils/helpers.js?v=20261004';
-import * as Callback from './modules/callback/callback.js?v=20261004';
-import * as Performance from './modules/utils/performance.js?v=20261004';
-import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261004';
+import * as Auth from './modules/auth/auth.js?v=20261108';
+import * as AuthUI from './modules/auth/auth-ui.js?v=20261108';
+import * as DataLoader from './modules/data/data-loader.js?v=20261108';
+import * as UIRenderer from './modules/ui/renderer.js?v=20261108';
+import * as Skeleton from './modules/ui/skeleton.js?v=20261108';
+import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261108';
+import * as Language from './modules/language/language.js?v=20261108';
+import * as Helpers from './modules/utils/helpers.js?v=20261108';
+import * as Callback from './modules/callback/callback.js?v=20261108';
+import * as Performance from './modules/utils/performance.js?v=20261108';
+import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261108';
 
 /**
  * Application State
@@ -50,9 +50,18 @@ function initializeFirebase() {
  * Initialize Authentication
  */
 function initializeAuth() {
+  // Sent here by a page that needs a signed-in student (/?login=1&next=…):
+  // open the sign-in dialog, and go back to that page once signed in.
+  let loginRequested = AuthUI.takeLoginRequest();
+
   // Setup auth state change listener
   Auth.onAuthChange((user, userData) => {
     AuthUI.updateAuthUI(user, userData);
+
+    if (loginRequested) {
+      loginRequested = false;
+      if (!user) AuthUI.showLoginPanel();
+    }
     
     // Check if user needs to set up username
     if (user && userData && !Auth.hasValidName(userData)) {
@@ -78,31 +87,7 @@ function initializeAuth() {
   // Initialize mock redirect
   AuthUI.initMockRedirect(() => Auth.isAuthenticated());
 
-  // Setup global login/logout functions
-  window.loginUser = async function() {
-    const usernameOrEmail = document.querySelector("#login_email").value.trim();
-    const password = document.querySelector("#login_password").value.trim();
-    const loginBtn = document.querySelector(".login_submit");
-
-    if (!usernameOrEmail || !password) {
-      AuthUI.showLoginError("Please fill in all fields");
-      return;
-    }
-
-    AuthUI.setLoginLoading(loginBtn, true);
-
-    try {
-      await Auth.login(usernameOrEmail, password);
-      AuthUI.clearLoginForm();
-      AuthUI.hideLoginPanel();
-      AuthUI.showLoginSuccess('Login successful');
-    } catch (err) {
-      AuthUI.showLoginError("Login failed: " + err.message);
-    } finally {
-      AuthUI.setLoginLoading(loginBtn, false);
-    }
-  };
-
+  // Logout (the header buttons call it)
   window.logoutUser = async function() {
     try {
       await Auth.logout();

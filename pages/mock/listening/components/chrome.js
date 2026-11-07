@@ -2,8 +2,9 @@
 // settings (both offered by the real computer-delivered test), the volume
 // control, hiding the clock, the connection indicator, and the banners
 // that tell the student something has changed.
-import { listeningState } from "./state.js?v=3.5";
-import { saveSession, onStorageHealth } from "./session.js?v=3.5";
+import { listeningState } from "./state.js?v=3.6";
+import { saveSession, onStorageHealth } from "./session.js?v=3.6";
+import { isLeaving } from "../../engine/leave.js?v=3.6";
 
 const SIZES = ["standard", "large", "xlarge"];
 const CONTRASTS = ["bw", "wb", "yb"];
@@ -119,7 +120,7 @@ export function initChrome() {
   /* leaving the page mid-test loses nothing, but it is rarely meant */
   window.addEventListener("beforeunload", (e) => {
     const live = s() && s().anchor != null && !s().finished;
-    if (!live) return;          // not started, or submitted and on its way
+    if (!live || isLeaving()) return;          // not started, or submitted and on its way
     e.preventDefault();
     e.returnValue = "";         // browsers show their own wording here
   });

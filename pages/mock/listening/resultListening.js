@@ -16,7 +16,7 @@ import {
   reviewFromStored,
   reviewSummary,
   scoreNotice,
-} from "../engine/index.js?v=3.5";
+} from "../engine/index.js?v=3.6";
 
 
 const app = initializeApp(firebaseConfig);
@@ -74,8 +74,8 @@ function itemsForTest(testStructure) {
 const auth = getAuth();
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    alert("You must be logged in to view results.");
-    window.location.href = "/login.html";
+    // not signed in: the home page opens its sign-in dialog and sends the student back here
+    window.location.replace(`/?login=1&next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
     return;
   }
 

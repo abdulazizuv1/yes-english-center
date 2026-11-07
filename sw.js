@@ -3,13 +3,14 @@
  * Provides offline support and caching
  */
 
-const CACHE_NAME = 'yes-english-center-v8';
-const STATIC_CACHE = 'yes-static-v8';
-const DYNAMIC_CACHE = 'yes-dynamic-v8';
-// The reading and listening tests must reopen after a refresh with no
-// internet, so their own files (and the Firebase SDK they import) are kept
-// here. Network first: students always get the newest version while online.
-const TEST_CACHE = 'yes-tests-v5';
+const CACHE_NAME = 'yes-english-center-v9';
+const STATIC_CACHE = 'yes-static-v9';
+const DYNAMIC_CACHE = 'yes-dynamic-v9';
+// The mock tests (reading, listening, writing and the full mock that runs
+// them in turn) must reopen after a refresh with no internet, so their own
+// files (and the Firebase SDK they import) are kept here. Network first:
+// students always get the newest version while online.
+const TEST_CACHE = 'yes-tests-v6';
 // The listening test keeps its recordings here itself (audioStore.js);
 // this worker only has to leave that cache alone.
 const LISTENING_AUDIO_CACHE = 'yes-listening-audio-v1';
@@ -83,12 +84,14 @@ self.addEventListener('activate', (event) => {
   return self.clients.claim();
 });
 
-// What the reading and listening tests need to open without internet
+// What the mock tests need to open without internet
 function isTestAsset(url) {
   if (url.origin === self.location.origin) {
     return (
       url.pathname.startsWith('/pages/mock/reading/') ||
       url.pathname.startsWith('/pages/mock/listening/') ||
+      url.pathname.startsWith('/pages/mock/writing/') ||
+      url.pathname.startsWith('/pages/mock/full/') ||
       url.pathname.startsWith('/pages/mock/engine/') ||
       url.pathname === '/config.js' ||
       url.pathname === '/image/logo.webp' ||
@@ -132,7 +135,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // The reading and listening tests and what they need to boot, network first
+  // The mock tests and what they need to boot, network first
   if (isTestAsset(url)) {
     event.respondWith(networkFirst(request, request.mode === 'navigate'));
     return;

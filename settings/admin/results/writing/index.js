@@ -355,8 +355,8 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     loadResults();
   } else {
-    alert("🔒 Please login first to view results");
-    window.location.href = "/login.html";
+    // not signed in: the home page opens its sign-in dialog and sends the student back here
+    window.location.replace(`/?login=1&next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
   }
 });
 

@@ -16,23 +16,26 @@
 //     and skip ahead; a stopwatch counts the time spent; "Clear all" starts
 //     the test again. No time limit.
 // Both finish the same way and save the same result.
-import { listeningState } from "./state.js?v=3.5";
-import { buildParts, buildTracks, partOfQuestion } from "./questions.js?v=3.5";
-import { loadSession, saveSession, saveOnLeave, sessionKey } from "./session.js?v=3.5";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.5";
-import { buildFooter, updateFooter, markPlayingPart } from "./nav.js?v=3.5";
-import { initMarks } from "./marks.js?v=3.5";
-import { startClock, startStopwatch } from "./timer.js?v=3.5";
+import { listeningState } from "./state.js?v=3.6";
+import { buildParts, buildTracks, partOfQuestion } from "./questions.js?v=3.6";
+import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession } from "./session.js?v=3.6";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.6";
+import { buildFooter, updateFooter, markPlayingPart } from "./nav.js?v=3.6";
+import { initMarks } from "./marks.js?v=3.6";
+import { startClock, startStopwatch } from "./timer.js?v=3.6";
 import {
   createPlayer, measureTracks, playTestTone, lengthsKnown,
   remaining, recordingLength, recordingOver, started, CHECK_MS,
-} from "./audio.js?v=3.5";
-import { storeAll } from "./audioStore.js?v=3.5";
-import { createSubmitter, confirmFinish } from "./submit.js?v=3.5";
-import { initChrome, applySettings, initVolume, banner } from "./chrome.js?v=3.5";
-import { onAnswerChange } from "./engineCtx.js?v=3.5";
-import { initPlayerControls } from "./controls.js?v=3.5";
-import { initClear } from "./clear.js?v=3.5";
+} from "./audio.js?v=3.6";
+import { storeAll } from "./audioStore.js?v=3.6";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.6";
+import { initChrome, applySettings, initVolume, banner } from "./chrome.js?v=3.6";
+import { onAnswerChange } from "./engineCtx.js?v=3.6";
+import { initPlayerControls } from "./controls.js?v=3.6";
+import { initClear } from "./clear.js?v=3.6";
+import { forgetAll } from "./audioStore.js?v=3.6";
+import { enterStage, listeningData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.6";
+import { initLeave } from "../../engine/leave.js?v=3.6";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
@@ -119,6 +122,17 @@ async function fetchTest(deps, testId, hasSitting) {
 }
 
 export async function initListeningTest(deps) {
+  // the way back to the dashboard works from the first moment, even if the test never opens
+  const fullmockId = new URLSearchParams(window.location.search).get("fullmock");
+  initLeave({
+    href: `/pages/dashboard/#/${fullmockId ? "fullmock" : "listening"}`,
+    isLive: () => {
+      const s = listeningState.session;
+      return listeningState.mode === "mock" && !!s && s.anchor != null && !s.finished;
+    },
+    warning: () => "Your answers are saved on this computer, but the recording and the clock do not stop while you are away.",
+  });
+
   const { auth, onAuthStateChanged } = deps;
   document.body.classList.add("loading");
 
@@ -127,14 +141,17 @@ export async function initListeningTest(deps) {
     const unsub = onAuthStateChanged(auth, (u) => { unsub(); resolve(u); });
   });
   if (!user) {
-    alert("You must be logged in to take the listening test.");
-    window.location.href = "/";
+    // not signed in: the home page opens its sign-in dialog and sends the student back here
+    window.location.replace(`/?login=1&next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
     return;
   }
 
   const params = new URLSearchParams(window.location.search);
-  listeningState.testId = params.get("testId") || "test-1";
-  listeningState.mode = params.get("mode") === "analyse" ? "analyse" : "mock";
+  // inside the full mock this is its listening part: always the mock
+  const fullmock = params.get("fullmock");
+  listeningState.fullmock = fullmock || null;
+  listeningState.testId = fullmock ? partTestId(fullmock) : params.get("testId") || "test-1";
+  listeningState.mode = !fullmock && params.get("mode") === "analyse" ? "analyse" : "mock";
   listeningState.user = { uid: user.uid, email: user.email || "" };
   listeningState.unlimited = UNTIMED.has(user.email);
   listeningState.isAdmin = await isAdminAccount(deps, user.uid);
@@ -148,15 +165,29 @@ export async function initListeningTest(deps) {
   try { hadSitting = !!localStorage.getItem(sessionKey(user.uid, listeningState.testId)); } catch { /* no storage */ }
 
   let data;
-  try {
-    data = await fetchTest(deps, listeningState.testId, hadSitting);
-  } catch {
-    showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
-    return;
-  }
-  if (!data) {
-    showLoadError("This test could not be found.");
-    return;
+  if (fullmock) {
+    let gate;
+    try {
+      gate = await enterStage(deps, user.uid, fullmock, "listening");
+    } catch (err) {
+      showLoadError(err?.code === "not-found"
+        ? "This test could not be found."
+        : "The test could not be loaded. Check the internet connection and refresh the page.");
+      return;
+    }
+    if (!gate) return;                      // on its way to the part the student is on
+    data = listeningData(gate.test);
+  } else {
+    try {
+      data = await fetchTest(deps, listeningState.testId, hadSitting);
+    } catch {
+      showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
+      return;
+    }
+    if (!data) {
+      showLoadError("This test could not be found.");
+      return;
+    }
   }
 
   const sections = data.sections || data.parts?.sections || (Array.isArray(data.parts) ? data.parts : []);
@@ -165,7 +196,8 @@ export async function initListeningTest(deps) {
     return;
   }
   listeningState.title = data.title || data.parts?.title || "Listening";
-  document.title = listeningState.mode === "analyse" ? "IELTS Listening · Analyse mode" : "IELTS Listening";
+  document.title = fullmock ? "IELTS Full Mock · Listening"
+    : listeningState.mode === "analyse" ? "IELTS Listening · Analyse mode" : "IELTS Listening";
   listeningState.sections = sections;
   const { items, parts } = buildParts(sections);
   listeningState.items = items;
@@ -185,7 +217,7 @@ export async function initListeningTest(deps) {
     return;
   }
 
-  if (data.accessPin && !session.pinOk) {
+  if (!fullmock && data.accessPin && !session.pinOk) {
     document.body.classList.remove("loading");
     await waitForPin(data.accessPin);
     session.pinOk = true;
@@ -350,7 +382,8 @@ function start(session, submitter) {
     }
     stopClock();
     player.stop();
-    submitter.finish({ auto });
+    if (listeningState.fullmock) handOff();
+    else submitter.finish({ auto });
   };
   document.getElementById("finishBtn").addEventListener("click", () => finish());
 
@@ -390,9 +423,9 @@ function start(session, submitter) {
       resetsClock: true,
       onCleared: () => { player.reset(); session.part = 0; redrawCleared(); },
     });
-  } else if (listeningState.isAdmin) {
+  } else if (listeningState.isAdmin && !listeningState.fullmock) {
     // the mock is the exam: nobody pauses or rewinds it; staff may still
-    // empty a sitting to check a test again
+    // empty a sitting to check a test again (never inside the full mock)
     initClear({ onCleared: redrawCleared });
   }
 
@@ -416,6 +449,22 @@ function start(session, submitter) {
   storeRecording();
 }
 
+// The full mock's listening part is over: its result joins the full mock's
+// sitting, the stored recording is let go, and reading opens.
+function handOff() {
+  const p = buildPayload();
+  const next = completeStage(listeningState.user.uid, listeningState.fullmock, "listening", {
+    score: p.score,
+    total: p.total,
+    answers: p.answers,
+    correctAnswers: p.correctAnswers,
+  });
+  clearSession();
+  forgetAll(listeningState.tracks.map((t) => t.url));
+  listeningState.session = null;   // nothing is written back on the way out
+  window.location.href = next;
+}
+
 /* ─────────────────── before the test: instructions and sound check ─────────────────── */
 
 function showIntro({ player, storeRecording, onStart }) {
@@ -430,6 +479,11 @@ function showIntro({ player, storeRecording, onStart }) {
 
   const total = listeningState.parts.reduce((n, p) => n + p.qIds.length, 0);
   titleEl.textContent = listeningState.title;
+  if (listeningState.fullmock) {
+    const stage = modal.querySelector("[data-intro=stage]");
+    stage.textContent = `Full mock · Part ${stageNumber("listening")} of ${STAGES.length}`;
+    stage.hidden = false;
+  }
   countEl.textContent = String(total);
   partsEl.textContent = String(listeningState.parts.length);
   modal.hidden = false;

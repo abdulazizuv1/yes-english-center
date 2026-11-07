@@ -2,8 +2,9 @@
 // settings (both offered by the real computer-delivered test), hiding the
 // clock, the connection indicator, a warning if this browser will not save,
 // and the divider between passage and questions.
-import { readingState } from "./state.js?v=3.5";
-import { saveSession, onStorageHealth } from "./session.js?v=3.5";
+import { readingState } from "./state.js?v=3.6";
+import { saveSession, onStorageHealth } from "./session.js?v=3.6";
+import { isLeaving } from "../../engine/leave.js?v=3.6";
 
 const SIZES = ["standard", "large", "xlarge"];
 const CONTRASTS = ["bw", "wb", "yb"];
@@ -89,7 +90,7 @@ export function initChrome() {
   /* leaving the page mid-test loses nothing, but it is rarely meant */
   window.addEventListener("beforeunload", (e) => {
     const live = readingState.session && !readingState.session.finished;
-    if (!live) return;          // submitted: the page is on its way to the result
+    if (!live || isLeaving()) return;          // submitted: the page is on its way to the result
     e.preventDefault();
     e.returnValue = "";         // browsers show their own wording here
   });

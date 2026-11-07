@@ -56,26 +56,7 @@ window.closeMobileMenu = function() {
     body.classList.remove('menu-open');
 };
 
-window.toggleLogin = function() {
-    const loginPanel = document.querySelector('.login_panel');
-    if (loginPanel) {
-        loginPanel.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-        
-        setTimeout(() => {
-            const emailInput = document.querySelector('#login_email');
-            if (emailInput) emailInput.focus();
-        }, 100);
-    }
-};
-
-window.closeLogin = function() {
-    const loginPanel = document.querySelector('.login_panel');
-    if (loginPanel) {
-        loginPanel.style.display = 'none';
-        document.body.style.overflow = '';
-    }
-};
+// toggleLogin / closeLogin live in src/modules/auth/auth-ui.js
 
 window.toggleMenu = function() {
     const nav = document.querySelector("nav");
@@ -238,14 +219,6 @@ document.addEventListener('click', function(event) {
         }
     }
     
-    const loginPanel = document.querySelector('.login_panel');
-    const login = document.querySelector('.login');
-    
-    if (loginPanel && loginPanel.style.display === 'flex') {
-        if (event.target === loginPanel) {
-            closeLogin();
-        }
-    }
 });
 
 // the menu takes over from the links below 1100px (see style.css)
@@ -260,7 +233,6 @@ window.addEventListener('resize', function() {
 document.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') {
         closeMobileMenu();
-        closeLogin();
     }
 });
 
@@ -294,92 +266,6 @@ document.addEventListener('DOMContentLoaded', function() {
     
     setDefaultActiveOnLoad();
 });
-
-// Enhanced Login Panel Functions (интегрированы с main.js)
-function initLoginPanel() {
-    const closeBtn = document.querySelector(".close_btn");
-    const loginPanel = document.querySelector(".login_panel");
-    
-    if (closeBtn) {
-        closeBtn.addEventListener("click", () => {
-            closeLogin();
-        });
-    }
-
-    if (loginPanel) {
-        loginPanel.addEventListener("click", (e) => {
-            if (e.target === loginPanel) {
-                closeLogin();
-            }
-        });
-    }
-}
-
-// Initialize login panel when DOM is ready
-document.addEventListener('DOMContentLoaded', function() {
-    initLoginPanel();
-});
-
-// Function to update UI after Firebase authentication (вызывается из main.js)
-window.updateAuthUI = function(user, userData = null) {
-    const loginBtn = document.getElementById('loginBtn');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const mobileLoginBtn = document.getElementById('mobileLoginBtn');
-    const mobileLogoutBtn = document.getElementById('mobileLogoutBtn');
-    const settingsLinks = document.querySelectorAll('.settings-link');
-    
-    if (user) {
-        // User is logged in
-        if (loginBtn) {
-            loginBtn.style.display = 'none';
-        }
-        if (logoutBtn) {
-            logoutBtn.style.display = 'block';
-            logoutBtn.textContent = 'Logout';
-        }
-        if (mobileLoginBtn) {
-            mobileLoginBtn.style.display = 'none';
-        }
-        if (mobileLogoutBtn) {
-            mobileLogoutBtn.style.display = 'block';
-            mobileLogoutBtn.textContent = 'Logout';
-        }
-        
-        // Show/hide settings based on role
-        const isAdmin = userData && userData.role === 'admin';
-        settingsLinks.forEach(link => {
-            if (link) {
-                link.style.display = isAdmin ? 'block' : 'none';
-            }
-        });
-        
-    } else {
-        // User is not logged in
-        if (loginBtn) {
-            loginBtn.style.display = 'block';
-            loginBtn.textContent = 'Login';
-        }
-        if (logoutBtn) {
-            logoutBtn.style.display = 'none';
-        }
-        if (mobileLoginBtn) {
-            mobileLoginBtn.style.display = 'block';
-            mobileLoginBtn.textContent = 'Login';
-        }
-        if (mobileLogoutBtn) {
-            mobileLogoutBtn.style.display = 'none';
-        }
-        
-        // Hide settings
-        settingsLinks.forEach(link => {
-            if (link) {
-                link.style.display = 'none';
-            }
-        });
-        
-        console.log('❌ User not authenticated, UI updated');
-    }
-};
 
 // Optimized click outside handler with throttling (для старого меню, если нужно)
 let clickOutsideTimeout;

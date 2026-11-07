@@ -6,11 +6,11 @@
 // result id, so sending twice can never create two results (the old page
 // added a new result on every attempt to send), and a second send after a
 // silent success is recognised as already done.
-import { listeningState } from "./state.js?v=3.5";
-import { saveSession, clearSession } from "./session.js?v=3.5";
-import { gradeItems } from "../../engine/index.js?v=3.5";
-import { answeredMap } from "./questions.js?v=3.5";
-import { forgetAll } from "./audioStore.js?v=3.5";
+import { listeningState } from "./state.js?v=3.6";
+import { saveSession, clearSession } from "./session.js?v=3.6";
+import { gradeItems } from "../../engine/index.js?v=3.6";
+import { answeredMap } from "./questions.js?v=3.6";
+import { forgetAll } from "./audioStore.js?v=3.6";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -163,6 +163,9 @@ export function confirmFinish() {
   if (flagged) notes.push(`${flagged} ${flagged === 1 ? "is" : "are"} marked for review.`);
   extra.textContent = notes.join(" ");
   extra.hidden = !notes.length;
+  modal.querySelector("[data-finish=final]").textContent = listeningState.fullmock
+    ? "Reading comes next. Once you go on, you cannot come back to the listening part."
+    : "Once you submit, you cannot change your answers.";
 
   modal.hidden = false;
   modal.querySelector("[data-finish=back]").focus();

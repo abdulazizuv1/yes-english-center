@@ -7,6 +7,7 @@
 export const readingState = {
   testId: "test-1",
   mode: "mock",        // "mock": the timed test; "analyse": no time limit, see init.js
+  fullmock: null,      // the full mock's test id when this is its reading part
   user: null,          // { uid, email, label }
   passages: [],        // the test document's passages, numbered q1..qN
   parts: [],           // [{ index, qIds: [...], first, last }]

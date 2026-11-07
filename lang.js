@@ -329,4 +329,144 @@ window.langArr = {
         "ru":"Комментарий (ваш уровень, цели...)",
         "uz":"Izohlar (darajangiz, maqsadlaringiz...)",
     },
+    "lng_login_title":{
+        "en":"Welcome back",
+        "ru":"С возвращением",
+        "uz":"Xush kelibsiz",
+    },
+    "lng_login_subtitle":{
+        "en":"Sign in to open your mock tests and results",
+        "ru":"Войдите, чтобы открыть пробные тесты и результаты",
+        "uz":"Mock testlar va natijalaringizni ochish uchun tizimga kiring",
+    },
+    "lng_login_user_label":{
+        "en":"Email",
+        "ru":"Email",
+        "uz":"Email",
+    },
+    "lng_login_user_ph":{
+        "en":"Enter your email",
+        "ru":"Введите ваш email",
+        "uz":"Emailingizni kiriting",
+    },
+    "lng_login_pass_label":{
+        "en":"Password",
+        "ru":"Пароль",
+        "uz":"Parol",
+    },
+    "lng_login_pass_ph":{
+        "en":"Enter your password",
+        "ru":"Введите пароль",
+        "uz":"Parolingizni kiriting",
+    },
+    "lng_login_show":{
+        "en":"Show password",
+        "ru":"Показать пароль",
+        "uz":"Parolni ko'rsatish",
+    },
+    "lng_login_hide":{
+        "en":"Hide password",
+        "ru":"Скрыть пароль",
+        "uz":"Parolni yashirish",
+    },
+    "lng_login_caps":{
+        "en":"Caps Lock is on",
+        "ru":"Включён Caps Lock",
+        "uz":"Caps Lock yoqilgan",
+    },
+    "lng_login_submit":{
+        "en":"Sign in",
+        "ru":"Войти",
+        "uz":"Kirish",
+    },
+    "lng_login_loading":{
+        "en":"Signing in…",
+        "ru":"Входим…",
+        "uz":"Kirilmoqda…",
+    },
+    "lng_login_note":{
+        "en":"Logins are given to YES students by their teachers.",
+        "ru":"Логин и пароль студентам YES выдают преподаватели.",
+        "uz":"Login va parolni YES o'quvchilariga ustozlari beradi.",
+    },
+    "lng_login_close":{
+        "en":"Close",
+        "ru":"Закрыть",
+        "uz":"Yopish",
+    },
+    "lng_login_err_empty":{
+        "en":"Enter your email and password.",
+        "ru":"Введите email и пароль.",
+        "uz":"Email va parolni kiriting.",
+    },
+    "lng_login_err_wrong":{
+        "en":"Wrong email or password. Check them and try again.",
+        "ru":"Неверный email или пароль. Проверьте и попробуйте ещё раз.",
+        "uz":"Email yoki parol noto'g'ri. Tekshirib, qaytadan urinib ko'ring.",
+    },
+    "lng_login_err_email":{
+        "en":"Sign in with the email address your teacher gave you.",
+        "ru":"Войдите по email, который выдал преподаватель.",
+        "uz":"Ustozingiz bergan email orqali kiring.",
+    },
+    "lng_login_err_many":{
+        "en":"Too many attempts. Wait a few minutes and try again.",
+        "ru":"Слишком много попыток. Подождите несколько минут и попробуйте снова.",
+        "uz":"Urinishlar juda ko'p. Bir necha daqiqa kutib, qaytadan urinib ko'ring.",
+    },
+    "lng_login_err_net":{
+        "en":"No internet connection. Check it and try again.",
+        "ru":"Нет подключения к интернету. Проверьте его и попробуйте снова.",
+        "uz":"Internet aloqasi yo'q. Tekshirib, qaytadan urinib ko'ring.",
+    },
+    "lng_login_err_disabled":{
+        "en":"This account is turned off. Ask your teacher.",
+        "ru":"Этот аккаунт отключён. Обратитесь к преподавателю.",
+        "uz":"Bu akkaunt o'chirilgan. Ustozingizga murojaat qiling.",
+    },
+    "lng_login_err_other":{
+        "en":"Could not sign in. Try again in a moment.",
+        "ru":"Не удалось войти. Попробуйте ещё раз чуть позже.",
+        "uz":"Kirib bo'lmadi. Birozdan so'ng qaytadan urinib ko'ring.",
+    },
+    "lng_setup_title":{
+        "en":"One last step",
+        "ru":"Последний шаг",
+        "uz":"So'nggi qadam",
+    },
+    "lng_setup_subtitle":{
+        "en":"Enter your full name. Teachers will see it next to your results.",
+        "ru":"Введите имя и фамилию. Преподаватели увидят их рядом с вашими результатами.",
+        "uz":"Ism va familiyangizni kiriting. Ustozlar uni natijalaringiz yonida ko'radi.",
+    },
+    "lng_setup_label":{
+        "en":"Full name",
+        "ru":"Имя и фамилия",
+        "uz":"Ism va familiya",
+    },
+    "lng_setup_ph":{
+        "en":"e.g. Aziz Karimov",
+        "ru":"Например, Азиз Каримов",
+        "uz":"Masalan, Aziz Karimov",
+    },
+    "lng_setup_submit":{
+        "en":"Save and continue",
+        "ru":"Сохранить и продолжить",
+        "uz":"Saqlash va davom etish",
+    },
+    "lng_setup_saving":{
+        "en":"Saving…",
+        "ru":"Сохраняем…",
+        "uz":"Saqlanmoqda…",
+    },
+    "lng_setup_err_empty":{
+        "en":"Enter your first and last name.",
+        "ru":"Введите имя и фамилию.",
+        "uz":"Ism va familiyangizni kiriting.",
+    },
+    "lng_setup_err":{
+        "en":"Could not save your name. Try again.",
+        "ru":"Не удалось сохранить имя. Попробуйте ещё раз.",
+        "uz":"Ismni saqlab bo'lmadi. Qaytadan urinib ko'ring.",
+    },
 };

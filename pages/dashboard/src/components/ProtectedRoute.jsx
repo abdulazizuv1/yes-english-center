@@ -45,8 +45,9 @@ export default function ProtectedRoute({ children }) {
             <div className="loading-container" style={{ height: '100vh', textAlign: 'center' }}>
                 <div style={{ background: '#fff', padding: '40px', borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', maxWidth: '400px' }}>
                     <h2 style={{ marginBottom: '12px', fontSize: '22px' }}>🔒 Login Required</h2>
-                    <p style={{ color: '#64748b', marginBottom: '20px', fontSize: '16px' }}>Please login on the main page to access the dashboard.</p>
-                    <a href="/" style={{
+                    <p style={{ color: '#64748b', marginBottom: '20px', fontSize: '16px' }}>Please sign in to open your dashboard.</p>
+                    {/* the home page opens its sign-in dialog and comes back here afterwards */}
+                    <a href={`/?login=1&next=${encodeURIComponent(window.location.pathname + window.location.hash)}`} style={{
                         display: 'inline-block',
                         padding: '12px 28px',
                         background: 'linear-gradient(135deg, #1763e1, #4a8af4)',
@@ -55,7 +56,7 @@ export default function ProtectedRoute({ children }) {
                         fontWeight: '600',
                         fontSize: '16px',
                         textDecoration: 'none',
-                    }}>Go to Home Page</a>
+                    }}>Sign in</a>
                 </div>
             </div>
         );

@@ -7,6 +7,7 @@
 export const listeningState = {
   testId: "test-1",
   mode: "mock",        // "mock": the real exam; "analyse": pause and rewind, see init.js
+  fullmock: null,      // the full mock's test id when this is its listening part
   user: null,          // { uid, email }
   title: "",
   sections: [],        // the test document's sections (parts)

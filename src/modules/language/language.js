@@ -44,7 +44,8 @@ export function setLanguage(lang) {
   localStorage.setItem(STORAGE_KEY, lang);
 
   // keep hash for backward compatibility
-  const newUrl = `${window.location.pathname}#${lang}`;
+  // the query stays (e.g. ?login=1&next=… from a page that needs signing in)
+  const newUrl = `${window.location.pathname}${window.location.search}#${lang}`;
   if (window.location.href !== newUrl) {
     window.location.replace(newUrl);
   }
@@ -123,7 +124,7 @@ export function initLanguageOnLoad() {
   // Keep hash in sync
   const expectedHash = `#${currentLang}`;
   if (window.location.hash !== expectedHash) {
-    window.location.replace(`${window.location.pathname}${expectedHash}`);
+    window.location.replace(`${window.location.pathname}${window.location.search}${expectedHash}`);
   }
 
   updateLanguageSelectors(currentLang);

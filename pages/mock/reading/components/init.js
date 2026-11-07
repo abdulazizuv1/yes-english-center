@@ -12,18 +12,20 @@
 // (?mode=analyse) has no time limit: a stopwatch counts up instead, and
 // "Clear all" empties the test to start it again. Both finish the same way
 // and save the same result.
-import { readingState } from "./state.js?v=3.5";
-import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.5";
-import { loadSession, saveSession, saveOnLeave, sessionKey, TEST_DURATION_MS } from "./session.js?v=3.5";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.5";
-import { buildFooter, updateFooter } from "./nav.js?v=3.5";
-import { initMarks } from "./marks.js?v=3.5";
-import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.5";
-import { createSubmitter, confirmFinish } from "./submit.js?v=3.5";
-import { initChrome, applySettings } from "./chrome.js?v=3.5";
-import { onAnswerChange } from "./engineCtx.js?v=3.5";
-import { initStaffControls, isPaused } from "./staff.js?v=3.5";
-import { initClear } from "./clear.js?v=3.5";
+import { readingState } from "./state.js?v=3.6";
+import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.6";
+import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession, TEST_DURATION_MS } from "./session.js?v=3.6";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.6";
+import { buildFooter, updateFooter } from "./nav.js?v=3.6";
+import { initMarks } from "./marks.js?v=3.6";
+import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.6";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.6";
+import { initChrome, applySettings } from "./chrome.js?v=3.6";
+import { onAnswerChange } from "./engineCtx.js?v=3.6";
+import { initStaffControls, isPaused } from "./staff.js?v=3.6";
+import { initClear } from "./clear.js?v=3.6";
+import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.6";
+import { initLeave } from "../../engine/leave.js?v=3.6";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
@@ -110,6 +112,17 @@ async function fetchTest(deps, testId, hasSitting) {
 }
 
 export async function initReadingTest(deps) {
+  // the way back to the dashboard works from the first moment, even if the test never opens
+  const fullmockId = new URLSearchParams(window.location.search).get("fullmock");
+  initLeave({
+    href: `/pages/dashboard/#/${fullmockId ? "fullmock" : "reading"}`,
+    isLive: () => {
+      const s = readingState.session;
+      return readingState.mode === "mock" && !!s && !!s.deadline && !s.finished;
+    },
+    warning: () => "Your answers are saved on this computer, but the clock does not stop: the hour keeps running while you are away.",
+  });
+
   const { auth, onAuthStateChanged } = deps;
   document.body.classList.add("loading");
 
@@ -118,14 +131,17 @@ export async function initReadingTest(deps) {
     const unsub = onAuthStateChanged(auth, (u) => { unsub(); resolve(u); });
   });
   if (!user) {
-    alert("You must be logged in to take the reading test.");
-    window.location.href = "/";
+    // not signed in: the home page opens its sign-in dialog and sends the student back here
+    window.location.replace(`/?login=1&next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
     return;
   }
 
   const params = new URLSearchParams(window.location.search);
-  readingState.testId = params.get("testId") || "test-1";
-  readingState.mode = params.get("mode") === "analyse" ? "analyse" : "mock";
+  // inside the full mock this is its reading part: always the timed test
+  const fullmock = params.get("fullmock");
+  readingState.fullmock = fullmock || null;
+  readingState.testId = fullmock ? partTestId(fullmock) : params.get("testId") || "test-1";
+  readingState.mode = !fullmock && params.get("mode") === "analyse" ? "analyse" : "mock";
   readingState.user = { uid: user.uid, email: user.email || "" };
   readingState.unlimited = UNTIMED.has(user.email);
   readingState.isAdmin = await isAdminAccount(deps, user.uid);
@@ -140,15 +156,31 @@ export async function initReadingTest(deps) {
   try { hadSitting = !!localStorage.getItem(sessionKey(user.uid, readingState.testId)); } catch { /* no storage */ }
 
   let data;
-  try {
-    data = await fetchTest(deps, readingState.testId, hadSitting);
-  } catch {
-    showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
-    return;
-  }
-  if (!data) {
-    showLoadError("This test could not be found.");
-    return;
+  if (fullmock) {
+    let gate;
+    try {
+      gate = await enterStage(deps, user.uid, fullmock, "reading");
+    } catch (err) {
+      showLoadError(err?.code === "not-found"
+        ? "This test could not be found."
+        : "The test could not be loaded. Check the internet connection and refresh the page.");
+      return;
+    }
+    if (!gate) return;                      // on its way to the part the student is on
+    data = readingData(gate.test);
+    readingState.title = gate.test.title || "";
+    document.title = "IELTS Full Mock · Reading";
+  } else {
+    try {
+      data = await fetchTest(deps, readingState.testId, hadSitting);
+    } catch {
+      showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
+      return;
+    }
+    if (!data) {
+      showLoadError("This test could not be found.");
+      return;
+    }
   }
 
   readingState.passages = data.passages || [];
@@ -168,7 +200,7 @@ export async function initReadingTest(deps) {
     return;
   }
 
-  if (data.accessPin && !session.pinOk) {
+  if (!fullmock && data.accessPin && !session.pinOk) {
     document.body.classList.remove("loading");
     await waitForPin(data.accessPin);
     session.pinOk = true;
@@ -180,7 +212,9 @@ export async function initReadingTest(deps) {
 
 function start(session, submitter) {
   const analyse = readingState.mode === "analyse";
-  if (analyse ? !session.startedAt : !session.deadline) {
+  // in the full mock the hour starts on the instructions screen's button
+  const waitForStart = !!readingState.fullmock && !session.deadline;
+  if (!waitForStart && (analyse ? !session.startedAt : !session.deadline)) {
     session.startedAt = Date.now();
     if (!analyse) session.deadline = session.startedAt + TEST_DURATION_MS;
     saveSession();
@@ -311,7 +345,8 @@ function start(session, submitter) {
       if (!ok) return;
     }
     stopClock();
-    submitter.finish({ auto });
+    if (readingState.fullmock) handOff();
+    else submitter.finish({ auto });
   };
   document.getElementById("finishBtn").addEventListener("click", () => finish());
 
@@ -352,7 +387,8 @@ function start(session, submitter) {
       resetsClock: true,
       onCleared: () => { watch.reset(); redrawCleared(); },
     });
-  } else if (readingState.isAdmin) {
+  } else if (readingState.isAdmin && !readingState.fullmock) {
+    // the full mock is the exam: nobody pauses or clears it
     initStaffControls({ onClock: runClock });
     initClear({ onCleared: redrawCleared });
   }
@@ -360,5 +396,52 @@ function start(session, submitter) {
   showPart(session.part);
   document.body.classList.remove("loading");
 
-  if (!analyse && !readingState.isAdmin) runClock();   // staff controls start it themselves
+  if (waitForStart) {
+    showIntro(() => {
+      session.startedAt = Date.now();
+      session.deadline = session.startedAt + TEST_DURATION_MS;
+      saveSession();
+      runClock();
+    });
+    return;
+  }
+  const staffClock = readingState.isAdmin && !readingState.fullmock;
+  if (!analyse && !staffClock) runClock();   // staff controls start it themselves
+}
+
+/* ───────────── the full mock: instructions first, the next part last ───────────── */
+
+function showIntro(onStart) {
+  const intro = document.getElementById("introModal");
+  intro.querySelector("[data-intro=title]").textContent = readingState.title || "";
+  intro.querySelector("[data-intro=stage]").textContent =
+    `Full mock · Part ${stageNumber("reading")} of ${STAGES.length}`;
+  intro.querySelector("[data-intro=count]").textContent =
+    String(readingState.parts.reduce((n, p) => n + p.qIds.length, 0));
+  intro.querySelector("[data-intro=parts]").textContent = String(readingState.parts.length);
+  intro.hidden = false;
+  document.body.classList.add("intro-open");
+  const startBtn = document.getElementById("startBtn");
+  startBtn.focus();
+  startBtn.addEventListener("click", () => {
+    intro.hidden = true;
+    document.body.classList.remove("intro-open");
+    onStart();
+  }, { once: true });
+}
+
+// The reading part is over: its result joins the full mock's sitting (keyed
+// reading_qN, as full mock results have always been) and writing opens.
+function handOff() {
+  const p = buildPayload();
+  const prefixed = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`reading_${k}`, v]));
+  const next = completeStage(readingState.user.uid, readingState.fullmock, "reading", {
+    score: p.score,
+    total: p.total,
+    answers: prefixed(p.answers),
+    correctAnswers: prefixed(p.correctAnswers),
+  });
+  clearSession();
+  readingState.session = null;     // nothing is written back on the way out
+  window.location.href = next;
 }

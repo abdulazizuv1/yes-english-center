@@ -1,0 +1,266 @@
+// Finishing the test.
+//
+// The finished answers are first written to this computer, then sent. If the
+// internet is down they wait here and go out by themselves when the
+// connection returns, even after a refresh. Each sitting has one fixed result
+// id, so sending twice can never create two results, and a second send after
+// a silent success is recognised as already done. Once the result is in,
+// the teacher's Telegram message goes out, as before.
+//
+// Inside the full mock this is the last part: what waits to be sent is the
+// whole sitting's result (all three parts), kept in the full mock's sitting.
+import { writingState } from "./state.js?v=3.6";
+import { saveSession, clearSession } from "./session.js?v=3.6";
+import { countWords, PARTS } from "./render.js?v=3.6";
+import {
+  completeStage, readSitting, writeSitting, clearSitting, forgetTest,
+  buildFullmockPayload, fullmockNotification, resultUrl as fullmockResultUrl,
+} from "../../full/flow.js?v=3.6";
+
+const SEND_TIMEOUT_MS = 15000;
+const RETRY_MS = 15000;
+const NOTIFY_URL = "https://us-central1-yes-english-center.cloudfunctions.net/sendTestNotification";
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(Object.assign(new Error("timed out"), { code: "timeout" })), ms)
+    ),
+  ]);
+}
+
+/** Same result shape the result page, the AI feedback and the dashboard read. */
+export function buildPayload() {
+  const s = writingState.session;
+  const u = writingState.user;
+  const [t1, t2] = writingState.tasks;
+  const w1 = countWords(s.answers[0]);
+  const w2 = countWords(s.answers[1]);
+  return {
+    userId: u.uid,
+    name: u.email || "Unknown",
+    email: u.email || "Unknown",
+    testId: writingState.testId,
+    testTitle: writingState.title || "IELTS Writing Test",
+    task1Question: t1?.question || "Question not available",
+    task1ImageUrl: t1?.imageUrl || null,
+    task1Content: s.answers[0],
+    task1WordCount: w1,
+    task2Question: t2?.question || "Question not available",
+    task2Content: s.answers[1],
+    task2WordCount: w2,
+    totalWordCount: w1 + w2,
+  };
+}
+
+const writingNotification = (p) => ({
+  type: "writing",
+  data: {
+    testTitle: p.testTitle,
+    testId: p.testId,
+    task1Question: p.task1Question,
+    task1ImageUrl: p.task1ImageUrl,
+    task1Content: p.task1Content,
+    task1WordCount: p.task1WordCount,
+    task2Question: p.task2Question,
+    task2Content: p.task2Content,
+    task2WordCount: p.task2WordCount,
+    totalWordCount: p.totalWordCount,
+  },
+});
+
+/** Where the finished sitting waits until it has been sent. */
+function makeStore() {
+  const fm = writingState.fullmock;
+  if (!fm) {
+    return {
+      get: () => writingState.session,
+      lock(payload) {
+        const s = writingState.session;
+        s.payload = payload;
+        s.finished = true;
+        s.finishedAt = Date.now();
+        saveSession();
+      },
+      release() { clearSession(); writingState.session = null; },
+      collection: "resultsWriting",
+      stamp: "submittedAt",
+      resultUrl: (id) => `/pages/mock/writing/result/?id=${encodeURIComponent(id)}`,
+      notification: writingNotification,
+    };
+  }
+  const uid = writingState.user.uid;
+  return {
+    get: () => readSitting(uid, fm),
+    lock(payload) {
+      const sitting = readSitting(uid, fm);
+      sitting.payload = payload;
+      sitting.finished = true;
+      sitting.finishedAt = Date.now();
+      writeSitting(uid, fm, sitting);
+    },
+    release() { clearSitting(uid, fm); forgetTest(fm); },
+    collection: "resultFullmock",
+    stamp: "createdAt",
+    resultUrl: fullmockResultUrl,
+    notification: fullmockNotification,
+  };
+}
+
+export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp }) {
+  let sending = false;
+  let retryTimer = null;
+  let store = null;
+  const theStore = () => (store ||= makeStore());
+
+  const overlay = document.getElementById("sendOverlay");
+  const title = overlay.querySelector("[data-send=title]");
+  const text = overlay.querySelector("[data-send=text]");
+  const retryBtn = overlay.querySelector("[data-send=retry]");
+
+  const show = (state, detail = "") => {
+    overlay.hidden = false;
+    overlay.dataset.state = state;
+    retryBtn.hidden = state === "sending";
+    if (state === "sending") {
+      title.textContent = "Submitting your answers";
+      text.textContent = "Please wait a moment.";
+    } else if (state === "offline") {
+      title.textContent = "Your answers are saved on this computer";
+      text.textContent =
+        "There is no internet connection right now. Keep this page open and they will be sent by themselves as soon as it comes back. If the page gets closed, open this test again on this computer and they will be sent then.";
+    } else {
+      title.textContent = "Your answers could not be sent yet";
+      text.textContent = `They are safe on this computer. ${detail}`;
+    }
+  };
+
+  // the teacher's message; never holds up the student, never repeats
+  async function notify(body) {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+      const token = await withTimeout(user.getIdToken(), 5000);
+      fetch(NOTIFY_URL, {
+        method: "POST",
+        keepalive: true,            // it may finish after the page has moved on
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      }).catch(() => {});
+    } catch { /* the result is in; the message is a courtesy */ }
+  }
+
+  async function done(sitting) {
+    clearTimeout(retryTimer);
+    const st = theStore();
+    await notify(st.notification(sitting.payload));
+    // let go of the sitting entirely: the save-before-leaving safety net
+    // would otherwise write it back while the page navigates away
+    st.release();
+    window.location.href = st.resultUrl(sitting.attemptId);
+  }
+
+  const scheduleRetry = () => {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(send, RETRY_MS);
+  };
+
+  async function send() {
+    const st = theStore();
+    const sitting = st.get();
+    if (sending || !sitting?.finished || !sitting.payload) return;
+    sending = true;
+    show("sending");
+    const ref = doc(db, st.collection, sitting.attemptId);
+    try {
+      if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "unavailable" });
+      await withTimeout(setDoc(ref, { ...sitting.payload, [st.stamp]: serverTimestamp() }), SEND_TIMEOUT_MS);
+      await done(sitting);
+    } catch (err) {
+      if (err?.code === "permission-denied") {
+        // an earlier send may have landed without us hearing back: then the
+        // result exists and this second write counts as an edit, which a
+        // student is not allowed to make
+        try {
+          const snap = await withTimeout(getDoc(ref), SEND_TIMEOUT_MS);
+          if (snap.exists()) { await done(sitting); return; }
+        } catch { /* fall through to the error screen */ }
+        show("error", "Tell your teacher if this keeps happening.");
+      } else {
+        show("offline");
+        scheduleRetry();
+      }
+    } finally {
+      sending = false;
+    }
+  }
+
+  retryBtn.addEventListener("click", send);
+  window.addEventListener("online", () => { if (theStore().get()?.finished) send(); });
+
+  /** Locks in the answers and sends them. `auto` means the time ran out. */
+  function finish({ auto = false } = {}) {
+    const st = theStore();
+    if (st.get()?.finished) return send();
+    const s = writingState.session;
+    s.finishedBy = auto ? "time" : "student";
+    if (writingState.fullmock) {
+      // the last part of the full mock: keep the essays with the other two
+      // parts, then send the whole sitting as one result
+      const uid = writingState.user.uid;
+      completeStage(uid, writingState.fullmock, "writing", { task1: s.answers[0], task2: s.answers[1] });
+      const sitting = readSitting(uid, writingState.fullmock);
+      st.lock(buildFullmockPayload(sitting, writingState.user, writingState.fullmockTest, writingState.fullmock));
+      clearSession();               // the essays now live in the full mock's sitting
+      writingState.session = null;
+    } else {
+      st.lock(buildPayload());
+    }
+    return send();
+  }
+
+  return { finish, send };
+}
+
+/* ───────────── the "are you sure" dialog ───────────── */
+
+export function confirmFinish() {
+  const modal = document.getElementById("finishModal");
+  const s = writingState.session;
+  const words = s.answers.map(countWords);
+
+  modal.querySelector("[data-finish=count]").textContent =
+    `Part 1: ${words[0]} words. Part 2: ${words[1]} words.`;
+  const extra = modal.querySelector("[data-finish=extra]");
+  const notes = PARTS.map((p, i) =>
+    words[i] === 0 ? `Part ${i + 1} has no answer yet.`
+      : words[i] < p.minWords ? `Part ${i + 1} has fewer than ${p.minWords} words.` : ""
+  ).filter(Boolean);
+  extra.textContent = notes.join(" ");
+  extra.hidden = !notes.length;
+  modal.querySelector("[data-finish=final]").textContent = writingState.fullmock
+    ? "This is the last part of the full mock: your answers to all three parts will be submitted, and you cannot change them."
+    : "Once you submit, you cannot change your answers.";
+
+  modal.hidden = false;
+  modal.querySelector("[data-finish=back]").focus();
+
+  return new Promise((resolve) => {
+    const close = (answer) => {
+      modal.hidden = true;
+      modal.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+      resolve(answer);
+    };
+    const onClick = (e) => {
+      const act = e.target.closest("[data-finish]")?.dataset.finish;
+      if (act === "back") close(false);
+      else if (act === "submit") close(true);
+      else if (e.target === modal) close(false);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(false); };
+    modal.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+  });
+}

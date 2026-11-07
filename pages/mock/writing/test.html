@@ -1,179 +1,258 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IELTS Academic Writing</title>
-    <link rel="icon" href="/image/logo_copy.png">
-    <link rel="stylesheet" href="./test.css?v=3.5">
-</head>
-<body>
-    <!-- Header -->
-    <div class="header">
-        <div class="header-content">
-            <div class="logo">
-                <h1>✍️ IELTS Academic Writing</h1>
-            </div>
-            <div class="test-info">
-                <span class="test-badge" id="testBadge">Test 1</span>
-                <span class="task-badge" id="taskBadge">Task 1</span>
-                <button class="pause-btn" id="pauseBtn" onclick="togglePause()">Pause</button>
-            </div>
-            <div class="timer-section">
-                
-                <div class="timer-display" id="timer">60:00</div>
-                <div class="timer-label">Time Remaining</div>
-                
-            </div>
+    <!-- the computer-delivered look is the reading test's; writing.css adds the answer box -->
+    <link rel="stylesheet" href="../reading/test.css?v=3.6" />
+    <link rel="stylesheet" href="./writing.css?v=3.6" />
+    <link rel="icon" href="/image/logo_copy.png" />
+  </head>
+  <body class="ielts cd-writing loading" data-size="standard" data-contrast="bw">
+    <!-- ═══ header: who is sitting, how long is left, settings ═══ -->
+    <header class="cd-header">
+      <div class="cd-who">
+        <a class="cd-back" id="backLink" href="/pages/dashboard/#/writing" title="Back to the dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="cd-back-label">Dashboard</span>
+        </a>
+        <div class="cd-brand">
+          <img src="/image/logo.webp" alt="YES English Center" />
+          <span class="cd-test-name">Academic Writing</span>
         </div>
+        <div class="cd-candidate">
+          <span class="cd-candidate-label">Candidate</span>
+          <span id="candidate">…</span>
+        </div>
+      </div>
+
+      <div class="cd-clock">
+        <button type="button" class="cd-timer" id="timeLeft" title="Time remaining"></button>
+        <button type="button" class="cd-showtime" id="showTimer">Show time remaining</button>
+      </div>
+
+      <div class="cd-tools">
+        <!-- staff only, and never inside the full mock: init.js shows it -->
+        <button type="button" class="cd-control danger" id="clearBtn" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="cd-control-label">Clear all</span>
+        </button>
+
+        <span class="cd-net" id="netIcon" role="img" aria-label="Connected" title="Connected">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path class="net-arc" d="M2 8.8a15 15 0 0 1 20 0M5.5 12.4a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="19.5" r="1.4" fill="currentColor"/>
+            <path class="net-cross" d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <button type="button" class="cd-menu-btn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Settings and help">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+
+        <div class="cd-menu" id="menuPanel" hidden>
+          <p class="cd-menu-title">Settings</p>
+          <fieldset>
+            <legend>Text size</legend>
+            <label><input type="radio" name="size" value="standard" /> Standard</label>
+            <label><input type="radio" name="size" value="large" /> Large</label>
+            <label><input type="radio" name="size" value="xlarge" /> Extra large</label>
+          </fieldset>
+          <fieldset>
+            <legend>Colours</legend>
+            <label><input type="radio" name="contrast" value="bw" /> Black on white</label>
+            <label><input type="radio" name="contrast" value="wb" /> White on black</label>
+            <label><input type="radio" name="contrast" value="yb" /> Yellow on black</label>
+          </fieldset>
+          <button type="button" class="cd-menu-action" id="toggleTimer">Hide time remaining</button>
+          <details class="cd-help">
+            <summary>Help</summary>
+            <ul>
+              <li>Click <b>Part 1</b> or <b>Part 2</b> at the bottom to move between the tasks. You can go back to either at any time.</li>
+              <li>Type your answer in the box on the right. The number of words you have written is shown under it.</li>
+              <li>Select words in the task and choose <b>Highlight</b> or <b>Note</b>. Click a highlight to clear it or add a note.</li>
+              <li>Drag the divider in the middle to make the task or your answer wider.</li>
+              <li>Everything you type is saved on this computer as you go, even without internet.</li>
+              <li>Click <b>✓</b> at the bottom right when you have finished both parts.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <div class="cd-status" id="statusBanner" role="status" hidden></div>
+
+    <!-- ═══ which part, what it asks ═══ -->
+    <div class="cd-band">
+      <strong id="partTitle">Part 1</strong>
+      <span id="partInstr"></span>
     </div>
 
-    <!-- Main Container -->
-    <div class="container">
-        <!-- Left Panel - Question -->
-        <div class="question-panel">
-            <div class="task-header">
-                <h2 id="taskTitle">Writing Task 1</h2>
-                <div class="task-instructions">
-                    <p id="taskInstructions">
-                        You should spend about 20 minutes on this task.<br>
-                        Write at least 150 words.
-                    </p>
-                </div>
-            </div>
-            
-            <div class="question-content">
-                <div class="question-text" id="questionText">
-                    Loading question...
-                </div>
-                
-                <!-- Image for Task 1 -->
-                <div class="question-image" id="questionImage" style="display: none;">
-                    <img id="taskImage" src="" alt="Task Image" />
-                </div>
-            </div>
-        </div>
+    <!-- ═══ the task | the answer ═══ -->
+    <main class="cd-main">
+      <article class="cd-pane cd-passage cd-prompt" id="promptPane" data-zone="passage" tabindex="0" aria-label="Writing task"></article>
+      <div class="cd-splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Drag to resize the task and the answer" tabindex="0">
+        <span class="cd-grip" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </div>
+      <section class="cd-pane cd-answer" aria-label="Your answer">
+        <textarea class="cd-essay" id="answer1" data-part="0" aria-label="Your answer to Part 1"
+          spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        <textarea class="cd-essay" id="answer2" data-part="1" aria-label="Your answer to Part 2" hidden
+          spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        <div class="cd-wordcount" aria-live="polite">Words: <strong id="wordCount">0</strong></div>
+      </section>
+    </main>
 
-        <!-- Right Panel - Answer -->
-        <div class="answer-panel">
-            <!-- Writing Area -->
-            <div class="writing-section">
-                <label for="answerText" id="writingLabel">Your Answer:</label>
-                <textarea autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-                    id="answerText" 
-                    placeholder="Start writing your answer here..."
-                    rows="20"
-                ></textarea>
-            </div>
+    <!-- ═══ the part bar ═══ -->
+    <footer class="cd-footer">
+      <nav class="cd-parts" id="cdParts" aria-label="Parts"></nav>
+      <div class="cd-actions">
+        <button type="button" class="cd-finish" id="finishBtn" aria-label="Finish test" title="Finish test">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </footer>
 
-            <!-- Word Count -->
-            <div class="word-count-section">
-                <div class="word-count">
-                    <span class="count-label">Word Count:</span>
-                    <span class="count-number" id="wordCount">0</span>
-                    <span class="count-minimum" id="wordMinimum">/ 150 minimum</span>
-                </div>
-                <div class="word-status" id="wordStatus">
-                    <span class="status-icon">⚠️</span>
-                    <span class="status-text">Below minimum word count</span>
-                </div>
-            </div>
-        </div>
+    <!-- ═══ appears as soon as text is selected (or a highlight is clicked) ═══ -->
+    <div class="cd-ctx" id="markMenu" role="menu" aria-label="Highlight options" hidden>
+      <button type="button" data-act="highlight" role="menuitem"><span class="ctx-swatch" aria-hidden="true"></span>Highlight</button>
+      <button type="button" data-act="note" role="menuitem"><span class="ctx-note" aria-hidden="true"></span>Note</button>
+      <button type="button" data-act="editnote" role="menuitem"><span class="ctx-note" aria-hidden="true"></span>Edit note</button>
+      <button type="button" data-act="clear" role="menuitem"><span class="ctx-clear" aria-hidden="true"></span>Clear highlight</button>
+      <button type="button" data-act="clearall" role="menuitem">Clear all</button>
     </div>
 
-    <!-- Navigation -->
-    <div class="navigation">
-        <button class="nav-btn secondary" id="backBtn" onclick="location.href='/pages/mock.html'">
-            🏠 Back to Tests
-        </button>
-        
-        <div class="nav-center">
-            <div class="task-progress">
-                <div class="progress-step active" id="step1">
-                    <div class="step-number">1</div>
-                    <div class="step-label">Task 1</div>
-                </div>
-                <div class="progress-line"></div>
-                <div class="progress-step" id="step2">
-                    <div class="step-number">2</div>
-                    <div class="step-label">Task 2</div>
-                </div>
-            </div>
-        </div>
-        
-        <button class="nav-btn primary" id="nextBtn">
-            Next Task ➡️
-        </button>
-        
-        <button class="nav-btn primary" id="finishBtn" style="display: none;">
-            📧 Finish & Submit
-        </button>
+    <div class="note-pop" id="notePop" hidden>
+      <textarea rows="4" placeholder="Type your note"></textarea>
+      <div class="note-actions">
+        <button type="button" data-note="delete">Delete</button>
+        <button type="button" data-note="save">Save</button>
+      </div>
     </div>
 
-    <!-- PIN Modal -->
-    <div id="pinModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:10001; align-items:center; justify-content:center;">
-      <div style="background:#fff; border-radius:16px; padding:36px 32px; max-width:360px; width:90%; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
-        <div style="font-size:40px; margin-bottom:12px;">🔒</div>
-        <h3 style="margin:0 0 8px; color:#1e293b; font-size:20px;">Access PIN Required</h3>
-        <p style="margin:0 0 20px; color:#64748b; font-size:14px;">This test is protected. Enter the 6-digit PIN to continue.</p>
-        <input type="text" id="pinInput" maxlength="6" inputmode="numeric" placeholder="• • • • • •"
-          style="width:100%; box-sizing:border-box; padding:14px; border:2px solid #e2e8f0; border-radius:10px; font-size:22px; letter-spacing:8px; text-align:center; outline:none; transition:border-color 0.2s;"
-          onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
-        <p id="pinError" style="display:none; color:#ef4444; font-size:13px; margin:8px 0 0;">Incorrect PIN. Please try again.</p>
-        <div style="display:flex; gap:12px; margin-top:20px;">
-          <button onclick="history.back()" style="flex:1; padding:12px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; color:#374151; font-size:15px; cursor:pointer;">Back</button>
-          <button id="pinConfirmBtn" style="flex:1; padding:12px; border:none; border-radius:10px; background:#3b82f6; color:#fff; font-size:15px; font-weight:600; cursor:pointer;">Confirm</button>
+    <!-- ═══ before the test: the instructions ═══ -->
+    <div class="cd-intro" id="introModal" hidden>
+      <div class="cd-intro-card" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+        <header class="cd-intro-head">
+          <img src="/image/logo.webp" alt="YES English Center" />
+          <div>
+            <h1 id="introTitle">IELTS Academic Writing</h1>
+            <p data-intro="title"></p>
+          </div>
+        </header>
+        <p class="cd-intro-stage" data-intro="stage" hidden></p>
+        <p class="cd-intro-time">Time: <strong>1 hour</strong></p>
+
+        <section>
+          <h2>Instructions to candidates</h2>
+          <ul>
+            <li>Answer both parts.</li>
+            <li>You can change your answers at any time during the test.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Information for candidates</h2>
+          <ul>
+            <li>There are two parts in this test.</li>
+            <li>Part 2 contributes twice as much as Part 1 to the writing score.</li>
+            <li>The test clock will show you when there are 10 minutes and 5 minutes remaining.</li>
+            <li>When the time is up, your answers are submitted by themselves.</li>
+          </ul>
+        </section>
+
+        <div class="cd-intro-actions">
+          <a class="cd-btn" data-back href="/pages/dashboard/#/writing">Back to the dashboard</a>
+          <button type="button" class="cd-btn primary" id="startBtn">Start test</button>
         </div>
       </div>
     </div>
 
-    <!-- Loading Screen -->
-    <div id="loadingScreen" class="loading-screen">
-        <div class="loading-content">
-            <div class="loading-spinner"></div>
-            <h2>Loading Writing Test...</h2>
-            <p>Please wait while we prepare your test</p>
+    <!-- ═══ finishing ═══ -->
+    <div class="cd-modal" id="finishModal" hidden>
+      <div class="cd-dialog" role="dialog" aria-modal="true" aria-labelledby="finishTitle">
+        <h2 id="finishTitle">Finish the test?</h2>
+        <p data-finish="count"></p>
+        <p class="cd-dialog-extra" data-finish="extra" hidden></p>
+        <p data-finish="final">Once you submit, you cannot change your answers.</p>
+        <div class="cd-dialog-actions">
+          <button type="button" class="cd-btn" data-finish="back">Go back to the test</button>
+          <button type="button" class="cd-btn primary" data-finish="submit">Submit</button>
         </div>
+      </div>
     </div>
 
-    <!-- Success Modal -->
-    <div id="successModal" class="modal">
-        <div class="modal-content">
-            <div class="success-icon">✅</div>
-            <h2>Test Submitted Successfully!</h2>
-            <p>Your writing test has been sent to your teacher for evaluation.</p>
-            <div class="submission-details">
-                <div class="detail-item">
-                    <strong>Student:</strong> <span id="submittedName"></span>
-                </div>
-                <div class="detail-item">
-                    <strong>Test:</strong> <span id="submittedTest"></span>
-                </div>
-                <div class="detail-item">
-                    <strong>Task 1 Words:</strong> <span id="submittedTask1Words"></span>
-                </div>
-                <div class="detail-item">
-                    <strong>Task 2 Words:</strong> <span id="submittedTask2Words"></span>
-                </div>
-            </div>
-            <button class="modal-btn" id="viewResultsBtn">
-                📊 View Results
-            </button>
-            <button class="modal-btn" style="background: transparent; border: 1px solid rgba(255,255,255,0.3); margin-top: 8px;" onclick="location.href='/pages/mock.html'">
-                🏠 Return to Tests
-            </button>
+    <div class="cd-modal" id="clearModal" hidden>
+      <div class="cd-dialog cd-dialog-warn" role="alertdialog" aria-modal="true" aria-labelledby="clearTitle" aria-describedby="clearText">
+        <span class="cd-dialog-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3.5 2.5 20h19L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.25" fill="currentColor"/></svg>
+        </span>
+        <h2 id="clearTitle">Clear everything?</h2>
+        <p id="clearText">This deletes everything written in this test:</p>
+        <ul class="cd-clear-list" data-clear="list"></ul>
+        <p class="cd-dialog-extra">This cannot be undone.</p>
+        <div class="cd-dialog-actions">
+          <button type="button" class="cd-btn" data-clear="cancel">Cancel</button>
+          <button type="button" class="cd-btn danger" data-clear="confirm">Clear everything</button>
         </div>
+      </div>
     </div>
 
-    <!-- Pause Modal -->
-    <div class="pause-modal" id="pauseModal">
-        <div class="pause-modal-content">
-            <h2>Writing Test Paused</h2>
-            <p>Your test has been paused. Click resume when you're ready to continue.</p>
-            <button class="resume-btn" onclick="togglePause()">Resume Test</button>
+    <div class="cd-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- ═══ leaving for the dashboard mid-test (engine/leave.js) ═══ -->
+    <div class="cd-modal" id="leaveModal" hidden>
+      <div class="cd-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle" aria-describedby="leaveText">
+        <h2 id="leaveTitle">Leave the test?</h2>
+        <p id="leaveText" data-leave="text"></p>
+        <p>You can carry on from the dashboard: the test opens where you left it.</p>
+        <div class="cd-dialog-actions">
+          <button type="button" class="cd-btn" data-leave="stay">Stay in the test</button>
+          <button type="button" class="cd-btn primary" data-leave="go">Go to the dashboard</button>
         </div>
+      </div>
     </div>
 
-    <script type="module" src="./test.js?v=3.5"></script>
-</body>
+    <div class="cd-modal" id="sendOverlay" hidden>
+      <div class="cd-dialog" role="alertdialog" aria-modal="true" aria-live="assertive">
+        <span class="cd-spinner" aria-hidden="true"></span>
+        <h2 data-send="title">Submitting your answers</h2>
+        <p data-send="text"></p>
+        <div class="cd-dialog-actions">
+          <button type="button" class="cd-btn primary" data-send="retry" hidden>Try again now</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ access PIN ═══ -->
+    <div class="cd-modal" id="pinModal" hidden>
+      <div class="cd-dialog" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+        <h2 id="pinTitle">Access PIN required</h2>
+        <p>This test is protected. Enter the 6-digit PIN your teacher gave you.</p>
+        <input type="text" id="pinInput" class="cd-pin" maxlength="6" inputmode="numeric" autocomplete="off" aria-label="Access PIN" />
+        <p class="cd-error" id="pinError" hidden>Incorrect PIN. Please try again.</p>
+        <div class="cd-dialog-actions">
+          <a class="cd-btn" data-back href="/pages/dashboard/#/writing">Back</a>
+          <button type="button" class="cd-btn primary" id="pinConfirm">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cd-modal" id="loadError" hidden>
+      <div class="cd-dialog" role="alertdialog" aria-modal="true">
+        <h2>The test did not open</h2>
+        <p></p>
+        <div class="cd-dialog-actions">
+          <a class="cd-btn" data-back href="/pages/dashboard/#/writing">Dashboard</a>
+          <button type="button" class="cd-btn primary" onclick="location.reload()">Refresh</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cd-loading" aria-hidden="true"><span class="cd-spinner"></span> Loading the test…</div>
+
+    <script type="module" src="test.js?v=3.6"></script>
+  </body>
 </html>

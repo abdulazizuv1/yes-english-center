@@ -4,14 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IELTS Listening</title>
-    <link rel="stylesheet" href="./test.css?v=3.5" />
-    <link rel="stylesheet" href="../engine/engine.css?v=3.5" />
+    <link rel="stylesheet" href="./test.css?v=3.6" />
+    <link rel="stylesheet" href="../engine/engine.css?v=3.6" />
     <link rel="icon" href="/image/logo_copy.png" />
   </head>
   <body class="ielts loading" data-size="standard" data-contrast="bw">
     <!-- ═══ header: who is sitting, how long is left, volume, settings ═══ -->
     <header class="cd-header">
       <div class="cd-who">
+        <a class="cd-back" id="backLink" href="/pages/dashboard/#/listening" title="Back to the dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="cd-back-label">Dashboard</span>
+        </a>
         <div class="cd-brand">
           <img src="/image/logo.webp" alt="YES English Center" />
           <span class="cd-test-name">Listening</span>
@@ -173,6 +177,7 @@
             <p data-intro="title"></p>
           </div>
         </header>
+        <p class="cd-intro-stage" data-intro="stage" hidden></p>
         <p class="cd-intro-time">Time: <strong data-intro="time">…</strong></p>
 
         <section>
@@ -215,6 +220,7 @@
         <p class="cd-intro-saved" data-intro="saved" hidden>The recording is saved on this computer, so the test carries on even without internet.</p>
 
         <div class="cd-intro-actions">
+          <a class="cd-btn" data-back href="/pages/dashboard/#/listening">Back to the dashboard</a>
           <span class="cd-intro-status" data-intro="status" role="status"></span>
           <button type="button" class="cd-btn primary" id="startBtn" disabled>Start test</button>
         </div>
@@ -238,7 +244,7 @@
         <h2 id="finishTitle">Finish the test?</h2>
         <p data-finish="count"></p>
         <p class="cd-dialog-extra" data-finish="extra" hidden></p>
-        <p>Once you submit, you cannot change your answers.</p>
+        <p data-finish="final">Once you submit, you cannot change your answers.</p>
         <div class="cd-dialog-actions">
           <button type="button" class="cd-btn" data-finish="back">Go back to the test</button>
           <button type="button" class="cd-btn primary" data-finish="submit">Submit</button>
@@ -265,6 +271,19 @@
 
     <div class="cd-toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+    <!-- ═══ leaving for the dashboard mid-test (engine/leave.js) ═══ -->
+    <div class="cd-modal" id="leaveModal" hidden>
+      <div class="cd-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle" aria-describedby="leaveText">
+        <h2 id="leaveTitle">Leave the test?</h2>
+        <p id="leaveText" data-leave="text"></p>
+        <p>You can carry on from the dashboard: the test opens where you left it.</p>
+        <div class="cd-dialog-actions">
+          <button type="button" class="cd-btn" data-leave="stay">Stay in the test</button>
+          <button type="button" class="cd-btn primary" data-leave="go">Go to the dashboard</button>
+        </div>
+      </div>
+    </div>
+
     <div class="cd-modal" id="sendOverlay" hidden>
       <div class="cd-dialog" role="alertdialog" aria-modal="true" aria-live="assertive">
         <span class="cd-spinner" aria-hidden="true"></span>
@@ -284,7 +303,7 @@
         <input type="text" id="pinInput" class="cd-pin" maxlength="6" inputmode="numeric" autocomplete="off" aria-label="Access PIN" />
         <p class="cd-error" id="pinError" hidden>Incorrect PIN. Please try again.</p>
         <div class="cd-dialog-actions">
-          <button type="button" class="cd-btn" onclick="history.back()">Back</button>
+          <a class="cd-btn" data-back href="/pages/dashboard/#/listening">Back</a>
           <button type="button" class="cd-btn primary" id="pinConfirm">Continue</button>
         </div>
       </div>
@@ -295,6 +314,7 @@
         <h2>The test did not open</h2>
         <p></p>
         <div class="cd-dialog-actions">
+          <a class="cd-btn" data-back href="/pages/dashboard/#/listening">Dashboard</a>
           <button type="button" class="cd-btn primary" onclick="location.reload()">Refresh</button>
         </div>
       </div>
@@ -302,6 +322,6 @@
 
     <div class="cd-loading" aria-hidden="true"><span class="cd-spinner"></span> Loading the test…</div>
 
-    <script type="module" src="test.js?v=3.5"></script>
+    <script type="module" src="test.js?v=3.6"></script>
   </body>
 </html>
