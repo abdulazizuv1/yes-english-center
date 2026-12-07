@@ -6,20 +6,20 @@
 
 // Firebase imports
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { firebaseConfig } from "../config.js?v=20261108";
+import { firebaseConfig } from "../config.js?v=20261110";
 
 // Module imports
-import * as Auth from './modules/auth/auth.js?v=20261108';
-import * as AuthUI from './modules/auth/auth-ui.js?v=20261108';
-import * as DataLoader from './modules/data/data-loader.js?v=20261108';
-import * as UIRenderer from './modules/ui/renderer.js?v=20261108';
-import * as Skeleton from './modules/ui/skeleton.js?v=20261108';
-import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261108';
-import * as Language from './modules/language/language.js?v=20261108';
-import * as Helpers from './modules/utils/helpers.js?v=20261108';
-import * as Callback from './modules/callback/callback.js?v=20261108';
-import * as Performance from './modules/utils/performance.js?v=20261108';
-import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261108';
+import * as Auth from './modules/auth/auth.js?v=20261110';
+import * as AuthUI from './modules/auth/auth-ui.js?v=20261110';
+import * as DataLoader from './modules/data/data-loader.js?v=20261110';
+import * as UIRenderer from './modules/ui/renderer.js?v=20261110';
+import * as Skeleton from './modules/ui/skeleton.js?v=20261110';
+import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261110';
+import * as Language from './modules/language/language.js?v=20261110';
+import * as Helpers from './modules/utils/helpers.js?v=20261110';
+import * as Callback from './modules/callback/callback.js?v=20261110';
+import * as Performance from './modules/utils/performance.js?v=20261110';
+import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261110';
 
 /**
  * Application State
@@ -58,9 +58,11 @@ function initializeAuth() {
   Auth.onAuthChange((user, userData) => {
     AuthUI.updateAuthUI(user, userData);
 
+    // even over someone else's sign-in: a test's answers can only be sent
+    // by the student who sat it, so that is who has to sign in here
     if (loginRequested) {
       loginRequested = false;
-      if (!user) AuthUI.showLoginPanel();
+      AuthUI.showLoginPanel();
     }
     
     // Check if user needs to set up username

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { collection, query, where, getDocs, orderBy, limit, or, doc, getDoc, setDoc } from 'firebase/firestore';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { collection, query, where, getDocs, getCountFromServer, orderBy, limit, startAfter, or, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 
 /* ─── IELTS Band Conversion ─── */
@@ -296,38 +296,179 @@ export async function getUserTestResult(userId, type, testId) {
   }
 }
 
-/* ─── Hook: ALL users' results for a skill (admin) ─── */
-export function useAllUsersResults(type) {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
+/* ─── Admin: every student's results, a page at a time ───
+   The collections hold thousands of results (reading alone ~5 300), so the
+   admin list reads the newest ADMIN_PAGE_SIZE and fetches the next page only
+   when asked. Writing results are dated by `submittedAt`, the others by
+   `createdAt`. Search goes by student: the users list is small (a few hundred
+   docs), so it is matched in memory and only those students' results are read. */
+export const ADMIN_PAGE_SIZE = 25;
+/* Firestore's `in` filter takes at most 30 values */
+export const ADMIN_SEARCH_MAX_STUDENTS = 30;
+
+const ADMIN_SOURCES = {
+  listening: { col: 'resultsListening', date: 'createdAt' },
+  reading: { col: 'resultsReading', date: 'createdAt' },
+  writing: { col: 'resultsWriting', date: 'submittedAt' },
+  fullmock: { col: 'resultFullmock', date: 'createdAt' },
+  aifeedback: { col: 'aiWritingFeedback', date: 'createdAt' },
+};
+
+let usersPromise = null; // uid -> { name, email, username }, read once per session
+function loadUsers() {
+  if (!usersPromise) {
+    usersPromise = getDocs(collection(db, 'users'))
+      .then(snap => {
+        const map = new Map();
+        snap.forEach(d => {
+          const u = d.data();
+          map.set(d.id, { name: u.name || u.email || d.id, email: u.email || '', username: u.username || '' });
+        });
+        return map;
+      })
+      .catch(err => { usersPromise = null; throw err; });
+  }
+  return usersPromise;
+}
+
+async function decorateAdminRows(type, rows) {
+  if (type === 'aifeedback') {
+    // AI feedback docs carry only the uid: the name comes from the users list
+    const users = await loadUsers().catch(err => {
+      console.error('Failed to fetch users:', err);
+      return new Map();
+    });
+    rows.forEach(r => {
+      const u = users.get(r.userId);
+      r.name = u?.name || r.userId;
+      r.email = u?.email || '';
+    });
+  } else {
+    await resolveDisplayTitles(rows);
+  }
+  return rows;
+}
+
+async function fetchAdminPage(type, after) {
+  const src = ADMIN_SOURCES[type];
+  const parts = [orderBy(src.date, 'desc')];
+  if (after) parts.push(startAfter(after));
+  parts.push(limit(ADMIN_PAGE_SIZE + 1)); // one extra says whether there is a next page
+  const snap = await getDocs(query(collection(db, src.col), ...parts));
+  const docs = snap.docs.slice(0, ADMIN_PAGE_SIZE);
+  const rows = docs.map(d => ({ id: d.id, type, ...d.data() }));
+  await decorateAdminRows(type, rows);
+  return { rows, last: docs[docs.length - 1] || null, hasMore: snap.docs.length > ADMIN_PAGE_SIZE };
+}
+
+/* Newest results first, ADMIN_PAGE_SIZE at a time; loadMore() appends the next page. */
+export function useAdminResults(type) {
+  // every update is tagged with its type, so a previous type's answers never show
+  const [state, setState] = useState({ type: null, rows: [], total: null, loadingMore: false, hasMore: false, error: false });
+  const cursor = useRef(null);
+  const busy = useRef(false);
+  const more = useRef(false); // mirrors state.hasMore for loadMore()
+  const run = useRef(0); // bumped per type: later answers for an earlier type are dropped
 
   useEffect(() => {
-    if (!type) return;
-    const col = COLLECTIONS[type];
+    if (!ADMIN_SOURCES[type]) return;
+    const src = ADMIN_SOURCES[type];
+    cursor.current = null;
+    busy.current = false;
+    more.current = false;
+    const me = ++run.current;
+    let alive = true;
+    const live = () => alive && run.current === me;
+    const fresh = { type, rows: [], total: null, loadingMore: false, hasMore: false, error: false };
+    const update = fn => setState(st => fn(st.type === type ? st : fresh));
+
+    // counted on the server (no documents downloaded), over the same field the list is ordered by
+    getCountFromServer(query(collection(db, src.col), orderBy(src.date)))
+      .then(c => { if (live()) update(st => ({ ...st, total: c.data().count })); })
+      .catch(err => console.error(`Failed to count ${type} results:`, err));
+
+    fetchAdminPage(type, null)
+      .then(({ rows, last, hasMore }) => {
+        if (!live()) return;
+        cursor.current = last;
+        more.current = hasMore;
+        update(st => ({ ...st, rows, hasMore, loaded: true }));
+      })
+      .catch(err => {
+        console.error(`Failed to fetch ${type} results:`, err);
+        if (live()) update(st => ({ ...st, error: true, loaded: true }));
+      });
+    return () => { alive = false; };
+  }, [type]);
+
+  const loadMore = useCallback(() => {
+    if (busy.current || !more.current) return;
+    busy.current = true;
+    const me = run.current;
+    const same = () => run.current === me;
+    setState(st => ({ ...st, loadingMore: true, error: false }));
+    fetchAdminPage(type, cursor.current)
+      .then(({ rows, last, hasMore }) => {
+        if (!same()) return;
+        cursor.current = last;
+        more.current = hasMore;
+        setState(st => ({ ...st, rows: [...st.rows, ...rows], hasMore, loadingMore: false }));
+      })
+      .catch(err => {
+        console.error(`Failed to fetch more ${type} results:`, err);
+        if (same()) setState(st => ({ ...st, loadingMore: false, error: true }));
+      })
+      .finally(() => { if (same()) busy.current = false; });
+  }, [type]);
+
+  if (!ADMIN_SOURCES[type]) return { rows: [], total: 0, loading: false, loadingMore: false, hasMore: false, error: false, loadMore };
+  if (state.type !== type) return { rows: [], total: null, loading: true, loadingMore: false, hasMore: false, error: false, loadMore };
+  const { loaded, ...rest } = state;
+  return { ...rest, loading: !loaded, loadMore };
+}
+
+/* Every result of the students whose name, email or username contains `term`.
+   `tooMany` is the number of matching students when there are more than
+   ADMIN_SEARCH_MAX_STUDENTS (then nothing is read: the term is too broad). */
+export function useAdminResultsSearch(type, term) {
+  const q = (term || '').trim().toLowerCase();
+  const key = ADMIN_SOURCES[type] && q ? `${type}\n${q}` : '';
+  const [done, setDone] = useState({ key: '', rows: [], tooMany: 0, error: false });
+
+  useEffect(() => {
+    if (!key) return;
+    const src = ADMIN_SOURCES[type];
     let cancelled = false;
     (async () => {
-      if (!col) {
-        if (!cancelled) setLoading(false);
-        return;
-      }
       try {
-        const snap = await getDocs(collection(db, col));
-        const arr = [];
-        snap.forEach(d => arr.push({ id: d.id, type, ...d.data() }));
-
-        await resolveDisplayTitles(arr);
-
-        arr.sort(byNewest);
-        if (!cancelled) { setResults(arr); setLoading(false); }
+        const users = await loadUsers();
+        const ids = [];
+        users.forEach((u, uid) => {
+          if ([u.name, u.email, u.username].some(v => (v || '').toLowerCase().includes(q))) ids.push(uid);
+        });
+        if (ids.length > ADMIN_SEARCH_MAX_STUDENTS) {
+          if (!cancelled) setDone({ key, rows: [], tooMany: ids.length, error: false });
+          return;
+        }
+        let rows = [];
+        if (ids.length) {
+          const snap = await getDocs(query(collection(db, src.col), where('userId', 'in', ids)));
+          rows = snap.docs.map(d => ({ id: d.id, type, ...d.data() }));
+          await decorateAdminRows(type, rows);
+          rows.sort(byNewest);
+        }
+        if (!cancelled) setDone({ key, rows, tooMany: 0, error: false });
       } catch (err) {
-        console.error(`Failed to fetch all ${type} results:`, err);
-        if (!cancelled) { setResults([]); setLoading(false); }
+        console.error(`Failed to search ${type} results:`, err);
+        if (!cancelled) setDone({ key, rows: [], tooMany: 0, error: true });
       }
     })();
     return () => { cancelled = true; };
-  }, [type]);
+  }, [key, type, q]);
 
-  return { results, loading };
+  if (!key) return { rows: [], loading: false, tooMany: 0, error: false };
+  if (done.key !== key) return { rows: [], loading: true, tooMany: 0, error: false };
+  return { rows: done.rows, loading: false, tooMany: done.tooMany, error: done.error };
 }
 
 /* ─── Result URL mappings ─── */
@@ -479,56 +620,6 @@ export function useAIFeedbackResults(userId) {
     })();
     return () => { cancelled = true; };
   }, [userId]);
-
-  return { results, loading };
-}
-
-/* ─── Hook: ALL users' AI Writing Feedback (admin) ─── */
-export function useAllUsersAIFeedback() {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const snap = await getDocs(collection(db, 'aiWritingFeedback'));
-        const arr = [];
-        snap.forEach(d => arr.push({ id: d.id, type: 'aifeedback', ...d.data() }));
-
-        // Resolve user names — one fetch per unique user, not per feedback doc
-        const uniqueUserIds = [...new Set(arr.map(r => r.userId))];
-        const userMap = new Map();
-        await Promise.all(uniqueUserIds.map(async (uid) => {
-          try {
-            const userSnap = await getDoc(doc(db, 'users', uid));
-            if (userSnap.exists()) {
-              const u = userSnap.data();
-              userMap.set(uid, { name: u.name || u.email || uid, email: u.email || '' });
-            } else {
-              userMap.set(uid, { name: uid, email: '' });
-            }
-          } catch (err) {
-            console.error(`Failed to fetch user ${uid}:`, err);
-            userMap.set(uid, { name: uid, email: '' });
-          }
-        }));
-
-        arr.forEach(r => {
-          const u = userMap.get(r.userId) || { name: r.userId, email: '' };
-          r.name = u.name;
-          r.email = u.email;
-        });
-
-        arr.sort(byNewest);
-        if (!cancelled) { setResults(arr); setLoading(false); }
-      } catch (err) {
-        console.error('Failed to fetch all AI feedback:', err);
-        if (!cancelled) { setResults([]); setLoading(false); }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
 
   return { results, loading };
 }

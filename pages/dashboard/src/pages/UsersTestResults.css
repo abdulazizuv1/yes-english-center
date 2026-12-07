@@ -228,3 +228,28 @@
 @media (max-width: 480px) {
   .utr-type-grid { grid-template-columns: 1fr; }
 }
+
+/* Show more (next page of results) */
+.utr-more-btn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(23, 99, 225, 0.25);
+  background: rgba(23, 99, 225, 0.08);
+  color: var(--primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.utr-more-btn:hover:not(:disabled) { background: rgba(23, 99, 225, 0.15); }
+.utr-more-btn:disabled { cursor: default; opacity: 0.75; }
+.utr-more-error {
+  align-self: center;
+  font-size: 13px;
+  color: #ef4444;
+}

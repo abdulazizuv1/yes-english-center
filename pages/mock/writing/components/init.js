@@ -12,17 +12,17 @@
 // Opened with ?fullmock=<id> this is the last part of the full mock: the
 // tasks come from the full mock's document and the finished essays are
 // sent together with the listening and reading results (see full/flow.js).
-import { writingState } from "./state.js?v=3.6";
-import { loadSession, saveSession, saveOnLeave, sessionKey, TEST_DURATION_MS } from "./session.js?v=3.6";
-import { renderPart, countWords } from "./render.js?v=3.6";
-import { buildFooter, updateFooter } from "./nav.js?v=3.6";
-import { initMarks } from "./marks.js?v=3.6";
-import { startClock } from "./timer.js?v=3.6";
-import { createSubmitter, confirmFinish } from "./submit.js?v=3.6";
-import { initChrome, applySettings } from "./chrome.js?v=3.6";
-import { initClear } from "./clear.js?v=3.6";
-import { enterStage, writingData, partTestId, stageNumber, STAGES } from "../../full/flow.js?v=3.6";
-import { initLeave } from "../../engine/leave.js?v=3.6";
+import { writingState } from "./state.js?v=3.7";
+import { loadSession, saveSession, saveOnLeave, sessionKey, TEST_DURATION_MS } from "./session.js?v=3.7";
+import { renderPart, countWords } from "./render.js?v=3.7";
+import { buildFooter, updateFooter } from "./nav.js?v=3.7";
+import { initMarks } from "./marks.js?v=3.7";
+import { startClock } from "./timer.js?v=3.7";
+import { createSubmitter, confirmFinish } from "./submit.js?v=3.7";
+import { initChrome, applySettings } from "./chrome.js?v=3.7";
+import { initClear } from "./clear.js?v=3.7";
+import { enterStage, writingData, partTestId, stageNumber, STAGES } from "../../full/flow.js?v=3.7";
+import { initLeave } from "../../engine/leave.js?v=3.7";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);

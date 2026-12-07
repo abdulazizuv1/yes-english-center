@@ -9,16 +9,20 @@
 //
 // Inside the full mock this is the last part: what waits to be sent is the
 // whole sitting's result (all three parts), kept in the full mock's sitting.
-import { writingState } from "./state.js?v=3.6";
-import { saveSession, clearSession } from "./session.js?v=3.6";
-import { countWords, PARTS } from "./render.js?v=3.6";
+import { writingState } from "./state.js?v=3.7";
+import { saveSession, clearSession } from "./session.js?v=3.7";
+import { countWords, PARTS } from "./render.js?v=3.7";
 import {
   completeStage, readSitting, writeSitting, clearSitting, forgetTest,
   buildFullmockPayload, fullmockNotification, resultUrl as fullmockResultUrl,
-} from "../../full/flow.js?v=3.6";
+} from "../../full/flow.js?v=3.7";
+import {
+  accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn, saveTextFile,
+} from "../../engine/account.js?v=3.7";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
+const ERROR_RETRY_MS = 30000;
 const NOTIFY_URL = "https://us-central1-yes-english-center.cloudfunctions.net/sendTestNotification";
 
 function withTimeout(promise, ms) {
@@ -118,11 +122,15 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
   const title = overlay.querySelector("[data-send=title]");
   const text = overlay.querySelector("[data-send=text]");
   const retryBtn = overlay.querySelector("[data-send=retry]");
+  const signInBtn = overlay.querySelector("[data-send=signin]");
+  const saveBtn = overlay.querySelector("[data-send=save]");
 
   const show = (state, detail = "") => {
     overlay.hidden = false;
     overlay.dataset.state = state;
-    retryBtn.hidden = state === "sending";
+    retryBtn.hidden = state === "sending" || state === "signin";
+    signInBtn.hidden = state !== "signin";
+    saveBtn.hidden = state === "sending";
     if (state === "sending") {
       title.textContent = "Submitting your answers";
       text.textContent = "Please wait a moment.";
@@ -130,11 +138,47 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
       title.textContent = "Your answers are saved on this computer";
       text.textContent =
         "There is no internet connection right now. Keep this page open and they will be sent by themselves as soon as it comes back. If the page gets closed, open this test again on this computer and they will be sent then.";
+    } else if (state === "signin") {
+      const msg = accountMessage(detail, theStore().get()?.payload?.email);
+      title.textContent = msg.title;
+      text.textContent = msg.text;
+      signInBtn.href = signInAgainUrl();
     } else {
       title.textContent = "Your answers could not be sent yet";
-      text.textContent = `They are safe on this computer. ${detail}`;
+      text.textContent =
+        `They are safe on this computer, and this page keeps trying by itself. ` +
+        `Save a copy to be sure, and show this to your teacher if it goes on (${detail || "unknown error"}).`;
     }
   };
+
+  // the essays as a text file: whatever happens to the sending, nothing is lost
+  saveBtn.addEventListener("click", () => {
+    const p = theStore().get()?.payload;
+    if (!p) return;
+    const fm = !!writingState.fullmock;
+    const t1 = fm ? p.writingAnswers?.task1 : p.task1Content;
+    const t2 = fm ? p.writingAnswers?.task2 : p.task2Content;
+    const q = writingState.tasks || [];
+    const text = [
+      "YES English Center · IELTS Writing",
+      `Test: ${p.testTitle || ""} (${fm ? `full mock ${writingState.fullmock}` : p.testId})`,
+      `Candidate: ${p.email || ""}`,
+      `Saved: ${new Date().toLocaleString()}`,
+      "",
+      `PART 1 (${countWords(t1 || "")} words)`,
+      q[0]?.question ? `Task: ${q[0].question}` : "",
+      "",
+      t1 || "",
+      "",
+      `PART 2 (${countWords(t2 || "")} words)`,
+      q[1]?.question ? `Task: ${q[1].question}` : "",
+      "",
+      t2 || "",
+      "",
+    ].join("\n");
+    const who = (p.email || "student").split("@")[0].replace(/[^\w.-]+/g, "_");
+    saveTextFile(`writing-${p.testId || "test"}-${who}.txt`, text);
+  });
 
   // the teacher's message; never holds up the student, never repeats
   async function notify(body) {
@@ -161,32 +205,50 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
     window.location.href = st.resultUrl(sitting.attemptId);
   }
 
-  const scheduleRetry = () => {
+  const scheduleRetry = (ms = RETRY_MS) => {
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(send, RETRY_MS);
+    retryTimer = setTimeout(send, ms);
   };
 
   async function send() {
     const st = theStore();
     const sitting = st.get();
     if (sending || !sitting?.finished || !sitting.payload) return;
+    clearTimeout(retryTimer);
+
+    // only the student who sat the test can send it (see engine/account.js)
+    const problem = accountProblem(auth, sitting.payload.userId);
+    if (problem) { show("signin", problem); return; }
+
     sending = true;
     show("sending");
     const ref = doc(db, st.collection, sitting.attemptId);
+    const write = () =>
+      withTimeout(setDoc(ref, { ...sitting.payload, [st.stamp]: serverTimestamp() }), SEND_TIMEOUT_MS);
+    // an earlier send may have landed without us hearing back: then the
+    // result exists, and writing it again counts as an edit, which a
+    // student is not allowed to make
+    const landed = async () => {
+      try { return (await withTimeout(getDoc(ref), SEND_TIMEOUT_MS)).exists(); } catch { return false; }
+    };
     try {
       if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "unavailable" });
-      await withTimeout(setDoc(ref, { ...sitting.payload, [st.stamp]: serverTimestamp() }), SEND_TIMEOUT_MS);
+      try {
+        await write();
+      } catch (err) {
+        if (err?.code !== "permission-denied") throw err;
+        if (await landed()) { await done(sitting); return; }
+        // a stale sign-in can be refused too: renew it and write once more
+        await withTimeout(renewSignIn(auth), SEND_TIMEOUT_MS);
+        await write();
+      }
       await done(sitting);
     } catch (err) {
       if (err?.code === "permission-denied") {
-        // an earlier send may have landed without us hearing back: then the
-        // result exists and this second write counts as an edit, which a
-        // student is not allowed to make
-        try {
-          const snap = await withTimeout(getDoc(ref), SEND_TIMEOUT_MS);
-          if (snap.exists()) { await done(sitting); return; }
-        } catch { /* fall through to the error screen */ }
-        show("error", "Tell your teacher if this keeps happening.");
+        if (await landed()) { await done(sitting); return; }
+        const now = accountProblem(auth, sitting.payload.userId);
+        if (now) show("signin", now);
+        else { show("error", err.code); scheduleRetry(ERROR_RETRY_MS); }
       } else {
         show("offline");
         scheduleRetry();
@@ -197,6 +259,11 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
   }
 
   retryBtn.addEventListener("click", send);
+  // signing back in (here or in another tab) sends what is waiting
+  onAccountChange(auth, () => {
+    const state = overlay.dataset.state;
+    if (!overlay.hidden && (state === "signin" || state === "error")) send();
+  });
   window.addEventListener("online", () => { if (theStore().get()?.finished) send(); });
 
   /** Locks in the answers and sends them. `auto` means the time ran out. */

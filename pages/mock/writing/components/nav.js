@@ -1,7 +1,7 @@
 // The part bar: Part 1 and Part 2, each with the words written so far. The
 // part on screen is marked; clicking the other one goes to it.
-import { writingState } from "./state.js?v=3.6";
-import { countWords } from "./render.js?v=3.6";
+import { writingState } from "./state.js?v=3.7";
+import { countWords } from "./render.js?v=3.7";
 
 let host = null;
 

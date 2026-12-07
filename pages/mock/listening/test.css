@@ -165,6 +165,7 @@ button { font-family: inherit; }
 .cd-back:hover { background: var(--chrome); }
 .cd-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a.cd-btn { display: inline-block; text-decoration: none; }
+a.cd-btn[hidden] { display: none; }
 /* on the instructions screen it keeps to the left, away from Start */
 .cd-intro-actions [data-back] { margin-right: auto; }
 .cd-control[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
@@ -618,7 +619,7 @@ mark.hl.note-end::after {
 .cd-error { color: #c62828; font-weight: 700; margin-top: 8px; }
 
 #sendOverlay .cd-dialog { text-align: center; }
-#sendOverlay .cd-dialog-actions { justify-content: center; }
+#sendOverlay .cd-dialog-actions { justify-content: center; flex-wrap: wrap; }
 #sendOverlay:not([data-state="sending"]) .cd-spinner { display: none; }
 .cd-spinner {
   display: inline-block;

@@ -6,14 +6,19 @@
 // result id, so sending twice can never create two results (the old page
 // added a new result on every attempt to send), and a second send after a
 // silent success is recognised as already done.
-import { listeningState } from "./state.js?v=3.6";
-import { saveSession, clearSession } from "./session.js?v=3.6";
-import { gradeItems } from "../../engine/index.js?v=3.6";
-import { answeredMap } from "./questions.js?v=3.6";
-import { forgetAll } from "./audioStore.js?v=3.6";
+import { listeningState } from "./state.js?v=3.7";
+import { saveSession, clearSession } from "./session.js?v=3.7";
+import { gradeItems } from "../../engine/index.js?v=3.7";
+import { answeredMap } from "./questions.js?v=3.7";
+import { forgetAll } from "./audioStore.js?v=3.7";
+
+import {
+  accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
+} from "../../engine/account.js?v=3.7";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
+const ERROR_RETRY_MS = 30000;
 
 function withTimeout(promise, ms) {
   return Promise.race([
@@ -52,7 +57,7 @@ export function buildPayload() {
   };
 }
 
-export function createSubmitter({ db, doc, setDoc, getDoc, serverTimestamp }) {
+export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp }) {
   let sending = false;
   let retryTimer = null;
 
@@ -60,11 +65,13 @@ export function createSubmitter({ db, doc, setDoc, getDoc, serverTimestamp }) {
   const title = overlay.querySelector("[data-send=title]");
   const text = overlay.querySelector("[data-send=text]");
   const retryBtn = overlay.querySelector("[data-send=retry]");
+  const signInBtn = overlay.querySelector("[data-send=signin]");
 
   const show = (state, detail = "") => {
     overlay.hidden = false;
     overlay.dataset.state = state;
-    retryBtn.hidden = state === "sending";
+    retryBtn.hidden = state === "sending" || state === "signin";
+    signInBtn.hidden = state !== "signin";
     if (state === "sending") {
       title.textContent = "Submitting your answers";
       text.textContent = "Please wait a moment.";
@@ -72,9 +79,16 @@ export function createSubmitter({ db, doc, setDoc, getDoc, serverTimestamp }) {
       title.textContent = "Your answers are saved on this computer";
       text.textContent =
         "There is no internet connection right now. Keep this page open and they will be sent by themselves as soon as it comes back. If the page gets closed, open this test again on this computer and they will be sent then.";
+    } else if (state === "signin") {
+      const msg = accountMessage(detail, listeningState.session?.payload?.email);
+      title.textContent = msg.title;
+      text.textContent = msg.text;
+      signInBtn.href = signInAgainUrl();
     } else {
       title.textContent = "Your answers could not be sent yet";
-      text.textContent = `They are safe on this computer. ${detail}`;
+      text.textContent =
+        `They are safe on this computer, and this page keeps trying by itself. ` +
+        `Show this to your teacher if it goes on (${detail || "unknown error"}).`;
     }
   };
 
@@ -89,32 +103,49 @@ export function createSubmitter({ db, doc, setDoc, getDoc, serverTimestamp }) {
     window.location.href = `/pages/mock/listening/result/?id=${encodeURIComponent(attemptId)}`;
   };
 
-  const scheduleRetry = () => {
+  const scheduleRetry = (ms = RETRY_MS) => {
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(send, RETRY_MS);
+    retryTimer = setTimeout(send, ms);
   };
 
   async function send() {
     const s = listeningState.session;
     if (sending || !s?.finished || !s.payload) return;
+    clearTimeout(retryTimer);
+
+    // only the student who sat the test can send it (see engine/account.js)
+    const problem = accountProblem(auth, s.payload.userId);
+    if (problem) { show("signin", problem); return; }
+
     sending = true;
     show("sending");
     const ref = doc(db, "resultsListening", s.attemptId);
+    const write = () => withTimeout(setDoc(ref, { ...s.payload, createdAt: serverTimestamp() }), SEND_TIMEOUT_MS);
+    // an earlier send may have landed without us hearing back: then the
+    // result exists, and writing it again counts as an edit, which a
+    // student is not allowed to make
+    const landed = async () => {
+      try { return (await withTimeout(getDoc(ref), SEND_TIMEOUT_MS)).exists(); } catch { return false; }
+    };
 
     try {
       if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "unavailable" });
-      await withTimeout(setDoc(ref, { ...s.payload, createdAt: serverTimestamp() }), SEND_TIMEOUT_MS);
+      try {
+        await write();
+      } catch (err) {
+        if (err?.code !== "permission-denied") throw err;
+        if (await landed()) { done(s.attemptId); return; }
+        // a stale sign-in can be refused too: renew it and write once more
+        await withTimeout(renewSignIn(auth), SEND_TIMEOUT_MS);
+        await write();
+      }
       done(s.attemptId);
     } catch (err) {
       if (err?.code === "permission-denied") {
-        // an earlier send may have landed without us hearing back: then the
-        // result exists and this second write counts as an edit, which a
-        // student is not allowed to make
-        try {
-          const snap = await withTimeout(getDoc(ref), SEND_TIMEOUT_MS);
-          if (snap.exists()) { done(s.attemptId); return; }
-        } catch { /* fall through to the error screen */ }
-        show("error", "Tell your teacher if this keeps happening.");
+        if (await landed()) { done(s.attemptId); return; }
+        const now = accountProblem(auth, s.payload.userId);
+        if (now) show("signin", now);
+        else { show("error", err.code); scheduleRetry(ERROR_RETRY_MS); }
       } else {
         show("offline");
         scheduleRetry();
@@ -125,6 +156,11 @@ export function createSubmitter({ db, doc, setDoc, getDoc, serverTimestamp }) {
   }
 
   retryBtn.addEventListener("click", send);
+  // signing back in (here or in another tab) sends what is waiting
+  onAccountChange(auth, () => {
+    const state = overlay.dataset.state;
+    if (!overlay.hidden && (state === "signin" || state === "error")) send();
+  });
   window.addEventListener("online", () => {
     if (listeningState.session?.finished) send();
   });
