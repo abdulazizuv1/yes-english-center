@@ -5,14 +5,14 @@
 // connection returns, even after a refresh. Each sitting has one fixed
 // result id, so sending twice can never create two results, and a
 // second send after a silent success is recognised as already done.
-import { readingState } from "./state.js?v=3.7";
-import { saveSession, clearSession } from "./session.js?v=3.7";
-import { gradeItems } from "../../engine/index.js?v=3.7";
-import { answeredMap } from "./questions.js?v=3.7";
+import { readingState } from "./state.js?v=3.8";
+import { saveSession, clearSession } from "./session.js?v=3.8";
+import { gradeItems } from "../../engine/index.js?v=3.8";
+import { answeredMap } from "./questions.js?v=3.8";
 
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.7";
+} from "../../engine/account.js?v=3.8";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -89,6 +89,14 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
 
   const done = (attemptId) => {
     clearTimeout(retryTimer);
+    const p = readingState.session?.payload;
+    window.yesTrack?.("test_complete", {
+      test_type: "reading",
+      test_id: readingState.testId,
+      test_mode: readingState.mode,
+      score: p?.score,
+      total: p?.total,
+    });
     clearSession();
     // let go of the sitting entirely: the save-before-leaving safety net
     // fires while the page navigates away, and would otherwise write the

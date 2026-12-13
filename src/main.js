@@ -6,20 +6,21 @@
 
 // Firebase imports
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { firebaseConfig } from "../config.js?v=20261110";
+import { firebaseConfig } from "../config.js?v=20261213";
 
 // Module imports
-import * as Auth from './modules/auth/auth.js?v=20261110';
-import * as AuthUI from './modules/auth/auth-ui.js?v=20261110';
-import * as DataLoader from './modules/data/data-loader.js?v=20261110';
-import * as UIRenderer from './modules/ui/renderer.js?v=20261110';
-import * as Skeleton from './modules/ui/skeleton.js?v=20261110';
-import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261110';
-import * as Language from './modules/language/language.js?v=20261110';
-import * as Helpers from './modules/utils/helpers.js?v=20261110';
-import * as Callback from './modules/callback/callback.js?v=20261110';
-import * as Performance from './modules/utils/performance.js?v=20261110';
-import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261110';
+import * as Auth from './modules/auth/auth.js?v=20261213';
+import * as AuthUI from './modules/auth/auth-ui.js?v=20261213';
+import * as DataLoader from './modules/data/data-loader.js?v=20261213';
+import * as UIRenderer from './modules/ui/renderer.js?v=20261213';
+import * as Skeleton from './modules/ui/skeleton.js?v=20261213';
+import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261213';
+import * as Language from './modules/language/language.js?v=20261213';
+import * as Helpers from './modules/utils/helpers.js?v=20261213';
+import * as Callback from './modules/callback/callback.js?v=20261213';
+import * as Performance from './modules/utils/performance.js?v=20261213';
+import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261213';
+import * as LevelTest from './modules/level-test/level-test.js?v=20261213';
 
 /**
  * Application State
@@ -57,6 +58,7 @@ function initializeAuth() {
   // Setup auth state change listener
   Auth.onAuthChange((user, userData) => {
     AuthUI.updateAuthUI(user, userData);
+    if (user) window.yesIdentify?.(user.uid, userData?.role);
 
     // even over someone else's sign-in: a test's answers can only be sent
     // by the student who sat it, so that is who has to sign in here
@@ -76,6 +78,7 @@ function initializeAuth() {
   // Initialize login form
   AuthUI.initLoginForm(async (usernameOrEmail, password) => {
     await Auth.login(usernameOrEmail, password);
+    window.yesTrack?.("login", { method: "password" });
   });
 
   // Initialize username setup form
@@ -188,6 +191,7 @@ async function startApp() {
 
     // 5. Initialize Callback Form
     Callback.initCallbackForm();
+    LevelTest.initLevelTest();
 
     // 5b. Smooth scrolling (skipped for reduced motion)
     SmoothScroll.initSmoothScroll();

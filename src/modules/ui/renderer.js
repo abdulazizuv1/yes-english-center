@@ -3,8 +3,8 @@
  * Handles rendering of data cards with animations
  * @module ui/renderer
  */
-import { getCurrentLanguage } from '../language/language.js?v=20261110';
-import { mountMarquee } from './marquee.js?v=20261110';
+import { getCurrentLanguage } from '../language/language.js?v=20261213';
+import { mountMarquee } from './marquee.js?v=20261213';
 
 /** Text from Firestore goes into HTML: never let it become markup. */
 function escapeHtml(value) {

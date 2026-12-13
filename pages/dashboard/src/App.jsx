@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import RouteAnalytics from './RouteAnalytics';
 import DashboardLayout from './components/DashboardLayout';
 import Home from './pages/Home';
 import './App.css';
@@ -23,6 +24,7 @@ export default function App() {
     return (
         <AuthProvider>
             <HashRouter>
+                <RouteAnalytics />
                 <Suspense fallback={<div className="route-loading" />}>
                     <Routes>
                         <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>

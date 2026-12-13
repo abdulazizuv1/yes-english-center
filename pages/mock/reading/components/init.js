@@ -12,20 +12,20 @@
 // (?mode=analyse) has no time limit: a stopwatch counts up instead, and
 // "Clear all" empties the test to start it again. Both finish the same way
 // and save the same result.
-import { readingState } from "./state.js?v=3.7";
-import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.7";
-import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession, TEST_DURATION_MS } from "./session.js?v=3.7";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.7";
-import { buildFooter, updateFooter } from "./nav.js?v=3.7";
-import { initMarks } from "./marks.js?v=3.7";
-import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.7";
-import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.7";
-import { initChrome, applySettings } from "./chrome.js?v=3.7";
-import { onAnswerChange } from "./engineCtx.js?v=3.7";
-import { initStaffControls, isPaused } from "./staff.js?v=3.7";
-import { initClear } from "./clear.js?v=3.7";
-import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.7";
-import { initLeave } from "../../engine/leave.js?v=3.7";
+import { readingState } from "./state.js?v=3.8";
+import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.8";
+import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession, TEST_DURATION_MS } from "./session.js?v=3.8";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.8";
+import { buildFooter, updateFooter } from "./nav.js?v=3.8";
+import { initMarks } from "./marks.js?v=3.8";
+import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.8";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.8";
+import { initChrome, applySettings } from "./chrome.js?v=3.8";
+import { onAnswerChange } from "./engineCtx.js?v=3.8";
+import { initStaffControls, isPaused } from "./staff.js?v=3.8";
+import { initClear } from "./clear.js?v=3.8";
+import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.8";
+import { initLeave } from "../../engine/leave.js?v=3.8";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
@@ -210,6 +210,15 @@ export async function initReadingTest(deps) {
   start(session, submitter);
 }
 
+/** GA4: a sitting begins (see /analytics.js). */
+function trackStart() {
+  window.yesTrack?.("test_start", {
+    test_type: "reading",
+    test_id: readingState.fullmock || readingState.testId,
+    test_mode: readingState.fullmock ? "fullmock" : readingState.mode,
+  });
+}
+
 function start(session, submitter) {
   const analyse = readingState.mode === "analyse";
   // in the full mock the hour starts on the instructions screen's button
@@ -218,6 +227,7 @@ function start(session, submitter) {
     session.startedAt = Date.now();
     if (!analyse) session.deadline = session.startedAt + TEST_DURATION_MS;
     saveSession();
+    trackStart();
   }
   const zones = {
     passage: document.getElementById("passagePane"),
@@ -401,6 +411,7 @@ function start(session, submitter) {
       session.startedAt = Date.now();
       session.deadline = session.startedAt + TEST_DURATION_MS;
       saveSession();
+      trackStart();
       runClock();
     });
     return;

@@ -2,9 +2,9 @@
 // every highlight and note on the tasks. The clock is left alone. The page
 // asks first, in its own dialog that says exactly what will go, because
 // nothing cleared can be brought back. Never offered inside the full mock.
-import { writingState } from "./state.js?v=3.7";
-import { saveSession } from "./session.js?v=3.7";
-import { countWords } from "./render.js?v=3.7";
+import { writingState } from "./state.js?v=3.8";
+import { saveSession } from "./session.js?v=3.8";
+import { countWords } from "./render.js?v=3.8";
 
 const TOAST_MS = 2600;
 

@@ -1,8 +1,8 @@
 // Draws one part: the band at the top ("Part 1 · You should spend about 20
 // minutes on this task. Write at least 150 words."), the task with its
 // picture on the left, and that part's answer box on the right.
-import { writingState } from "./state.js?v=3.7";
-import { paintPart } from "./marks.js?v=3.7";
+import { writingState } from "./state.js?v=3.8";
+import { paintPart } from "./marks.js?v=3.8";
 
 /** What the real test says about each part. */
 export const PARTS = [

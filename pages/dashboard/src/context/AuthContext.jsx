@@ -40,6 +40,11 @@ export function AuthProvider({ children }) {
 
     const isAdmin = userData?.role === 'admin';
 
+    // Google Analytics: which account (uid only) and its role, see /analytics.js
+    useEffect(() => {
+        if (user && userData) window.yesIdentify?.(user.uid, userData.role);
+    }, [user, userData]);
+
     return (
         <AuthContext.Provider value={{ user, userData, loading, logout, isAdmin }}>
             {children}

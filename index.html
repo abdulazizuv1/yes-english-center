@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>YES English Center - Your Future Starts Here</title>
+    <script src="/analytics.js?v=1"></script>
     <meta name="description" content="YES English Center - Achieve high IELTS and SAT scores with courses from the best teachers. Founded in 2015, we've helped 5000+ students reach their goals.">
     <meta name="keywords" content="IELTS, SAT, English learning, English courses, YES English Center, Fergana, Uzbekistan, language school, test preparation">
     <meta name="author" content="YES English Center">
@@ -39,7 +40,8 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" crossorigin="anonymous" />
     
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="style.css?v=20261110">
+    <link rel="stylesheet" href="style.css?v=20261213">
+    <link rel="stylesheet" href="src/modules/level-test/level-test.css?v=20261213">
     
     <style>
         /* Предотвращение мигания шрифта */
@@ -125,6 +127,13 @@
     <symbol id="i-arrow-big-up" viewBox="0 0 24 24"><path d="M9 18v-6H5l7-7 7 7h-4v6H9z"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
     <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
   </svg>
   <!-- Skip to content link for accessibility -->
   
@@ -301,9 +310,10 @@
           <div class="nav_info">
             <ul>
               <li><a class="lng_nav_home nav-glass-item active" href="#home">Home</a></li>
-              <li><a class="lng_nav_teachers nav-glass-item" href="#groups">Groups</a></li>
-              <li><a class="lng_about_us_n_f nav-glass-item" href="#about-us">About Us</a></li>
               <li><a class="lng_nav_results nav-glass-item" href="#results">Results</a></li>
+              <li><a class="lng_nav_level nav-glass-item" href="#level-test">Level test</a></li>
+              <li><a class="lng_about_us_n_f nav-glass-item" href="#about-us">About Us</a></li>
+              <li><a class="lng_nav_teachers nav-glass-item" href="#groups">Groups</a></li>
               <li><a class="lng_nav_feedbacks nav-glass-item" href="#feedbacks">Feedback</a></li>
               <li><a class="lng_nav_contact nav-glass-item" href="#contact">Contact</a></li>
               <li><a class="lng_nav_mock nav-glass-item" id="mockLink" href="#">Dashboard</a></li>
@@ -331,9 +341,10 @@
       <div class="mobile-menu-content">
         <ul class="mobile-nav-links">
           <li><a class="lng_nav_home nav-glass-item active" href="#home" onclick="closeMobileMenu()">Home</a></li>
-          <li><a class="lng_nav_teachers nav-glass-item" href="#groups" onclick="closeMobileMenu()">Groups</a></li>
-          <li><a class="lng_about_us_n_f nav-glass-item" href="#about-us" onclick="closeMobileMenu()">About Us</a></li>
           <li><a class="lng_nav_results nav-glass-item" href="#results" onclick="closeMobileMenu()">Results</a></li>
+          <li><a class="lng_nav_level nav-glass-item" href="#level-test" onclick="closeMobileMenu()">Level test</a></li>
+          <li><a class="lng_about_us_n_f nav-glass-item" href="#about-us" onclick="closeMobileMenu()">About Us</a></li>
+          <li><a class="lng_nav_teachers nav-glass-item" href="#groups" onclick="closeMobileMenu()">Groups</a></li>
           <li><a class="lng_nav_feedbacks nav-glass-item" href="#feedbacks" onclick="closeMobileMenu()">Feedback</a></li>
           <li><a class="lng_nav_contact nav-glass-item" href="#contact" onclick="closeMobileMenu()">Contact</a></li>
           <li><a class="lng_nav_mock nav-glass-item" id="mobileTokenLink" href="#" onclick="closeMobileMenu()">Dashboard</a></li>
@@ -387,9 +398,9 @@
               <span class="lng_hero_start">Start learning</span>
               <div class="btn-glow"></div>
             </a>
-            <a href="#about-us" class="btn-secondary glass-btn-secondary">
-              <span class="lng_hero_more">Learn more</span>
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            <a href="#level-test" class="btn-secondary glass-btn-secondary">
+              <svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>
+              <span class="lng_hero_level">Free level test</span>
             </a>
           </div>
           <div class="stats-row" data-aos="fade-up" data-aos-duration="800" data-aos-delay="500">
@@ -423,22 +434,87 @@
   </header>
 
   <main id="main-content">
-    <section id="groups" class="teachers_page glass-section" aria-labelledby="groups-heading">
+    <section id="results" class="achievments_page glass-section">
       <div class="container">
         <div class="section-header" data-aos="fade-up" data-aos-duration="800">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> <span class="lng_badge_team">Our team</span></div>
-          <h1 id="groups-heading" class="lng_teacher_title">Meet Our <span class="gradient-text">Expert Groups</span></h1>
-          <p class="lng_groups_sub section-subtitle">Experienced teachers dedicated to your success</p>
+          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg> <span class="lng_badge_results">Success stories</span></div>
+          <h1 class="lng_results_title">Our Outstanding <span class="gradient-text">Results</span></h1>
+          <p  class="lng_results_sub section-subtitle">See how our students achieve their goals</p>
         </div>
-        <div class="swiper mySwiper glass-swiper" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
-          <div class="swiper-wrapper">
-            <!-- Cards will be dynamically added here by main.js -->
+      </div>
+      <!-- Results scroll by continuously; hover a certificate to magnify it,
+           tap or press Enter to open it large (src/modules/ui/marquee.js) -->
+      <div class="results-marquee" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
+        <div class="results-track" role="list" aria-label="Student results"></div>
+      </div>
+      <div class="container results-cta" data-aos="fade-up">
+        <a class="btn-pill btn-pill--dark" href="https://t.me/yescenter_uz" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>
+          <span class="lng_topbar_cta">Book a consultation</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Free level test: the intro below, the questions drawn into
+         [data-lt="quiz"], the result in #levelResult (src/modules/level-test) -->
+    <section id="level-test" class="lt-section" aria-labelledby="lt-heading">
+      <div class="lt-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="container">
+        <div class="lt-shell" data-aos="fade-up" data-aos-duration="800">
+          <div class="lt-intro" data-lt="intro">
+            <div class="lt-intro-copy">
+              <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg> <span class="lng_lt_badge">Free level test</span></div>
+              <h1 id="lt-heading" class="lt-title lng_lt_title">What is your <span class="gradient-text">English level?</span></h1>
+              <p class="lt-lead-text lng_lt_sub">Twenty questions on grammar, vocabulary and reading. Find out where you stand on the international CEFR scale — and what it takes to reach your goal.</p>
+              <ul class="lt-facts">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-list-checks"/></svg><span class="lng_lt_fact_q">20 questions</span></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="lng_lt_fact_time">About 7 minutes</span></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg><span class="lng_lt_fact_instant">Instant result</span></li>
+              </ul>
+              <div class="lt-intro-actions">
+                <button type="button" class="lt-start" data-lt-start>
+                  <span class="lng_lt_start" data-lt-label>Start the test</span>
+                  <span class="lng_lt_continue" data-lt-label-resume hidden>Continue the test</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                </button>
+                <button type="button" class="lt-see-result" data-lt-result hidden>
+                  <span class="lng_lt_see_result">See my result</span>
+                </button>
+              </div>
+              <p class="lt-note"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"/></svg><span class="lng_lt_note">Free, no sign-up — your answers stay on your device.</span></p>
+            </div>
+            <div class="lt-intro-visual" aria-hidden="true">
+              <div class="lt-preview">
+                <div class="lt-preview-top">
+                  <span class="lt-preview-chip">Grammar</span>
+                  <span class="lt-preview-count">2 / 20</span>
+                </div>
+                <div class="lt-preview-bar"><span></span></div>
+                <p class="lt-preview-q">If I <span class="lt-gap is-filled">had</span> more time, I would learn another language.</p>
+                <ul class="lt-preview-opts">
+                  <li><b>A</b>have</li>
+                  <li class="is-on"><b>B</b>had<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></li>
+                  <li><b>C</b>will have</li>
+                </ul>
+              </div>
+              <div class="lt-scale">
+                <span style="--h:30%">A1</span>
+                <span style="--h:46%">A2</span>
+                <span style="--h:62%">B1</span>
+                <span style="--h:80%" class="is-you">B2</span>
+                <span style="--h:100%">C1</span>
+              </div>
+              <div class="lt-float lt-float--1"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-target"/></svg><span>CEFR A1–C1</span></div>
+              <div class="lt-float lt-float--2"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-sparkles"/></svg><span>IELTS ≈</span></div>
+            </div>
           </div>
-        </div>
-        <div class="slider-controls" aria-label="Groups slider">
-          <button type="button" class="slider-btn slider-prev" aria-label="Previous"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
-          <div class="slider-progress"></div>
-          <button type="button" class="slider-btn slider-next" aria-label="Next"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+
+          <div class="lt-quiz" data-lt="quiz" hidden></div>
+
+          <div class="lt-analysing" data-lt="analysing" hidden aria-live="polite">
+            <div class="lt-spinner" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p class="lt-analysing-text"></p>
+          </div>
         </div>
       </div>
     </section>
@@ -486,24 +562,23 @@
       </div>
     </section>
 
-    <section id="results" class="achievments_page glass-section">
+    <section id="groups" class="teachers_page glass-section" aria-labelledby="groups-heading">
       <div class="container">
         <div class="section-header" data-aos="fade-up" data-aos-duration="800">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg> <span class="lng_badge_results">Success stories</span></div>
-          <h1 class="lng_results_title">Our Outstanding <span class="gradient-text">Results</span></h1>
-          <p  class="lng_results_sub section-subtitle">See how our students achieve their goals</p>
+          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> <span class="lng_badge_team">Our team</span></div>
+          <h1 id="groups-heading" class="lng_teacher_title">Meet Our <span class="gradient-text">Expert Groups</span></h1>
+          <p class="lng_groups_sub section-subtitle">Experienced teachers dedicated to your success</p>
         </div>
-      </div>
-      <!-- Results scroll by continuously; hover a certificate to magnify it,
-           tap or press Enter to open it large (src/modules/ui/marquee.js) -->
-      <div class="results-marquee" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
-        <div class="results-track" role="list" aria-label="Student results"></div>
-      </div>
-      <div class="container results-cta" data-aos="fade-up">
-        <a class="btn-pill btn-pill--dark" href="https://t.me/yescenter_uz" target="_blank" rel="noopener">
-          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>
-          <span class="lng_topbar_cta">Book a consultation</span>
-        </a>
+        <div class="swiper mySwiper glass-swiper" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
+          <div class="swiper-wrapper">
+            <!-- Cards will be dynamically added here by main.js -->
+          </div>
+        </div>
+        <div class="slider-controls" aria-label="Groups slider">
+          <button type="button" class="slider-btn slider-prev" aria-label="Previous"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+          <div class="slider-progress"></div>
+          <button type="button" class="slider-btn slider-next" aria-label="Next"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+        </div>
       </div>
     </section>
 
@@ -597,6 +672,8 @@
                 </select>
               </div>
             </div>
+            <!-- a field people never see: only scripts fill it (the server drops those) -->
+            <label class="hp-field" aria-hidden="true">Website<input type="text" id="callback_website" name="website" tabindex="-1" autocomplete="off"></label>
             <div class="callback-field callback-field-full">
               <textarea id="callback_comment" class="glass-input callback-textarea" rows="4" placeholder="Comments (your level, goals...)" data-lng-placeholder="lng_callback_comment_ph"></textarea>
             </div>
@@ -612,6 +689,9 @@
       </div>
     </section>
   </main>
+
+  <!-- the level test's result page (src/modules/level-test) -->
+  <dialog class="lt-result" id="levelResult" aria-label="Your English level"></dialog>
 
   <dialog class="result-lightbox" id="resultLightbox" aria-labelledby="resultLightboxName">
     <button type="button" class="result-lightbox-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
@@ -698,11 +778,11 @@
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>
 
-<script src="lang.js?v=20261110" type="module" defer></script>
+<script src="lang.js?v=20261213" type="module" defer></script>
 
-<script src="glass-effects.js?v=20261110" type="module" defer></script>
+<script src="glass-effects.js?v=20261213" type="module" defer></script>
 
-<script type="module" src="src/main.js?v=20261110"></script>
+<script type="module" src="src/main.js?v=20261213"></script>
 
 <!-- Service Worker Registration -->
 <script>

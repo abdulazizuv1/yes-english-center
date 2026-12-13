@@ -19,7 +19,7 @@
 // normalize.js already reads everything emitted here.
 // ═══════════════════════════════════════════════════════════════════════
 
-import { mapAnswerMode } from "./normalize.js?v=3.7";
+import { mapAnswerMode } from "./normalize.js?v=3.8";
 
 const esc = (s) =>
   String(s ?? "")

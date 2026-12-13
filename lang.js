@@ -469,4 +469,64 @@ window.langArr = {
         "ru":"Не удалось сохранить имя. Попробуйте ещё раз.",
         "uz":"Ismni saqlab bo'lmadi. Qaytadan urinib ko'ring.",
     },
+    "lng_nav_level": {
+        "en": "Level test",
+        "ru": "Тест уровня",
+        "uz": "Daraja testi"
+    },
+    "lng_hero_level": {
+        "en": "Free level test",
+        "ru": "Бесплатный тест уровня",
+        "uz": "Bepul daraja testi"
+    },
+    "lng_lt_badge": {
+        "en": "Free level test",
+        "ru": "Бесплатный тест уровня",
+        "uz": "Bepul daraja testi"
+    },
+    "lng_lt_title": {
+        "en": "What is your <span class=\"gradient-text\">English level?</span>",
+        "ru": "Какой у вас <span class=\"gradient-text\">уровень английского?</span>",
+        "uz": "Ingliz tilini <span class=\"gradient-text\">qay darajada bilasiz?</span>"
+    },
+    "lng_lt_sub": {
+        "en": "Twenty questions on grammar, vocabulary and reading. Find out where you stand on the international CEFR scale — and what it takes to reach your goal.",
+        "ru": "Двадцать вопросов по грамматике, лексике и чтению. Узнайте, где вы на международной шкале CEFR — и что нужно, чтобы дойти до цели.",
+        "uz": "Grammatika, lug'at va o'qish bo'yicha yigirma savol. Xalqaro CEFR shkalasida qayerda turganingizni va maqsadingizga yetish uchun nima kerakligini bilib oling."
+    },
+    "lng_lt_fact_q": {
+        "en": "20 questions",
+        "ru": "20 вопросов",
+        "uz": "20 ta savol"
+    },
+    "lng_lt_fact_time": {
+        "en": "About 7 minutes",
+        "ru": "Около 7 минут",
+        "uz": "Taxminan 7 daqiqa"
+    },
+    "lng_lt_fact_instant": {
+        "en": "Instant result",
+        "ru": "Результат сразу",
+        "uz": "Natija darhol"
+    },
+    "lng_lt_start": {
+        "en": "Start the test",
+        "ru": "Начать тест",
+        "uz": "Testni boshlash"
+    },
+    "lng_lt_continue": {
+        "en": "Continue the test",
+        "ru": "Продолжить тест",
+        "uz": "Testni davom ettirish"
+    },
+    "lng_lt_see_result": {
+        "en": "See my result",
+        "ru": "Мой результат",
+        "uz": "Natijamni ko'rish"
+    },
+    "lng_lt_note": {
+        "en": "Free, no sign-up — your answers stay on your device.",
+        "ru": "Бесплатно и без регистрации — ответы остаются на вашем устройстве.",
+        "uz": "Bepul, ro'yxatdan o'tmasdan — javoblaringiz qurilmangizda qoladi."
+    },
 };

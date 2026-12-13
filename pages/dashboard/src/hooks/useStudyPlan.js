@@ -131,6 +131,7 @@ export function useStudyPlan(userId) {
         setError(data.error || 'generation_failed');
         return false;
       }
+      window.yesTrack?.('study_plan_generate');
       return true;
     } catch (err) {
       console.error('Plan generation failed:', err);

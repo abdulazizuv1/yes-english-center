@@ -6,7 +6,7 @@
 // kept one answer per task for every writing test and every student on the
 // computer ("writing_test_task1"), so the next student opened a test with
 // someone else's essay in it.
-import { writingState } from "./state.js?v=3.7";
+import { writingState } from "./state.js?v=3.8";
 
 const PREFIX = "ielts-writing:v2";
 export const TEST_DURATION_MS = 60 * 60 * 1000;

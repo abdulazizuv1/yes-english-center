@@ -12,9 +12,10 @@ const CONTACT_FORM_URL =
 /**
  * Send form data to the contact-form Cloud Function
  * @param {Object} data - Form data
- * @returns {Promise<boolean>} Success status
+ * @returns {Promise<"ok"|"phone"|"rate"|"error">} What happened
  */
 async function sendToTelegram(data) {
+  // "ok", "phone" (the number was not accepted), "rate" or "error"
   try {
     const response = await fetch(CONTACT_FORM_URL, {
       method: "POST",
@@ -24,15 +25,15 @@ async function sendToTelegram(data) {
       body: JSON.stringify(data),
     });
 
-    if (!response.ok) {
-      console.error("Contact form error:", response.status);
-      return false;
-    }
-
-    return true;
+    if (response.ok) return "ok";
+    const body = await response.json().catch(() => ({}));
+    console.error("Contact form error:", response.status, body.error);
+    if (response.status === 400 && body.error === "phone") return "phone";
+    if (response.status === 429) return "rate";
+    return "error";
   } catch (error) {
     console.error("Failed to submit contact form:", error);
-    return false;
+    return "error";
   }
 }
 
@@ -51,7 +52,9 @@ function getFormData() {
   if (!phone) return null;
   if (!group) return null;
 
-  return { name, phone, group, comment: comment || "" };
+  const website = document.getElementById("callback_website")?.value || "";
+
+  return { name, phone, group, comment: comment || "", website };
 }
 
 /**
@@ -168,11 +171,17 @@ async function handleSubmit() {
   setSubmitLoading(submitBtn, true);
 
   try {
-    const success = await sendToTelegram(data);
+    const outcome = await sendToTelegram(data);
 
-    if (success) {
+    if (outcome === "ok") {
+      // the lead itself: which group was asked about, never the name or phone
+      window.yesTrack?.("generate_lead", { form_name: "callback", form_group: data.group });
       showNotification("Заявка успешно отправлена!");
       resetForm();
+    } else if (outcome === "phone") {
+      showNotification("Проверьте номер телефона, например +998 90 123 45 67", false);
+    } else if (outcome === "rate") {
+      showNotification("Заявка уже отправлена. Мы скоро с вами свяжемся.", false);
     } else {
       showNotification("Ошибка отправки. Попробуйте позже.", false);
     }

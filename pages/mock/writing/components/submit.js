@@ -9,16 +9,16 @@
 //
 // Inside the full mock this is the last part: what waits to be sent is the
 // whole sitting's result (all three parts), kept in the full mock's sitting.
-import { writingState } from "./state.js?v=3.7";
-import { saveSession, clearSession } from "./session.js?v=3.7";
-import { countWords, PARTS } from "./render.js?v=3.7";
+import { writingState } from "./state.js?v=3.8";
+import { saveSession, clearSession } from "./session.js?v=3.8";
+import { countWords, PARTS } from "./render.js?v=3.8";
 import {
   completeStage, readSitting, writeSitting, clearSitting, forgetTest,
   buildFullmockPayload, fullmockNotification, resultUrl as fullmockResultUrl,
-} from "../../full/flow.js?v=3.7";
+} from "../../full/flow.js?v=3.8";
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn, saveTextFile,
-} from "../../engine/account.js?v=3.7";
+} from "../../engine/account.js?v=3.8";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -198,6 +198,17 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
   async function done(sitting) {
     clearTimeout(retryTimer);
     const st = theStore();
+    const p = sitting.payload || {};
+    window.yesTrack?.("test_complete", writingState.fullmock
+      ? {
+          test_type: "fullmock",
+          test_id: writingState.fullmock,
+          test_mode: "fullmock",
+          listening_score: p.listeningScore,
+          reading_score: p.readingScore,
+          words: p.totalWritingWords,
+        }
+      : { test_type: "writing", test_id: writingState.testId, test_mode: "mock", words: p.totalWordCount });
     await notify(st.notification(sitting.payload));
     // let go of the sitting entirely: the save-before-leaving safety net
     // would otherwise write it back while the page navigates away

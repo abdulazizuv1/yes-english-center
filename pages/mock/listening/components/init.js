@@ -16,26 +16,26 @@
 //     and skip ahead; a stopwatch counts the time spent; "Clear all" starts
 //     the test again. No time limit.
 // Both finish the same way and save the same result.
-import { listeningState } from "./state.js?v=3.7";
-import { buildParts, buildTracks, partOfQuestion } from "./questions.js?v=3.7";
-import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession } from "./session.js?v=3.7";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.7";
-import { buildFooter, updateFooter, markPlayingPart } from "./nav.js?v=3.7";
-import { initMarks } from "./marks.js?v=3.7";
-import { startClock, startStopwatch } from "./timer.js?v=3.7";
+import { listeningState } from "./state.js?v=3.8";
+import { buildParts, buildTracks, partOfQuestion } from "./questions.js?v=3.8";
+import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession } from "./session.js?v=3.8";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.8";
+import { buildFooter, updateFooter, markPlayingPart } from "./nav.js?v=3.8";
+import { initMarks } from "./marks.js?v=3.8";
+import { startClock, startStopwatch } from "./timer.js?v=3.8";
 import {
   createPlayer, measureTracks, playTestTone, lengthsKnown,
   remaining, recordingLength, recordingOver, started, CHECK_MS,
-} from "./audio.js?v=3.7";
-import { storeAll } from "./audioStore.js?v=3.7";
-import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.7";
-import { initChrome, applySettings, initVolume, banner } from "./chrome.js?v=3.7";
-import { onAnswerChange } from "./engineCtx.js?v=3.7";
-import { initPlayerControls } from "./controls.js?v=3.7";
-import { initClear } from "./clear.js?v=3.7";
-import { forgetAll } from "./audioStore.js?v=3.7";
-import { enterStage, listeningData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.7";
-import { initLeave } from "../../engine/leave.js?v=3.7";
+} from "./audio.js?v=3.8";
+import { storeAll } from "./audioStore.js?v=3.8";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.8";
+import { initChrome, applySettings, initVolume, banner } from "./chrome.js?v=3.8";
+import { onAnswerChange } from "./engineCtx.js?v=3.8";
+import { initPlayerControls } from "./controls.js?v=3.8";
+import { initClear } from "./clear.js?v=3.8";
+import { forgetAll } from "./audioStore.js?v=3.8";
+import { enterStage, listeningData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.8";
+import { initLeave } from "../../engine/leave.js?v=3.8";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
@@ -524,6 +524,11 @@ function showIntro({ player, storeRecording, onStart }) {
     const s = listeningState.session;
     if (started()) return;
     s.startedAt = Date.now();
+    window.yesTrack?.("test_start", {
+      test_type: "listening",
+      test_id: listeningState.fullmock || listeningState.testId,
+      test_mode: listeningState.fullmock ? "fullmock" : listeningState.mode,
+    });
     if (listeningState.mode === "analyse") {
       s.pos = 0;
       s.paused = false;

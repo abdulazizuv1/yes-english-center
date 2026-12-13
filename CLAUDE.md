@@ -59,6 +59,7 @@ The main app uses a module orchestrator pattern. Each module has a single respon
 | `language/` | i18n for English / Russian / Uzbek |
 | `swiper/` | Swiper carousel configuration |
 | `callback/` | Contact form → `submitContactForm` Cloud Function |
+| `level-test/` | The landing's free 20-question CEFR test (`#level-test`, after `#results`): questions in `questions.js`, en/ru/uz words and per-level copy in `i18n.js`, the sitting in localStorage; the result page is the static `<dialog id="levelResult">`, whose form sends a consultation request to `submitLevelTest`. Answers are re-scored on the server (`functions/levelTest.js` holds the key — keep both in step) |
 | `utils/` | Shared helpers, performance tracking |
 
 ### Cloud Functions (`functions/index.js`)
@@ -68,14 +69,15 @@ HTTP functions; all except `submitContactForm` require a Firebase ID token:
 - `analyzeReadingAnalysis` — Claude API check of reading-analysis worksheets; 5/week per user
 - `sendTestNotification` — Telegram notifications for test/feedback submissions (types: `writing`, `fullmock`, `feedback`)
 - `submitContactForm` — public endpoint for the landing-page contact form
+- `submitLevelTest` — public endpoint for the level test: `action:"start"` issues a signed token, `action:"submit"` checks it (≥45 s old, single use), re-scores the answers and sends the lead to Telegram. Both public endpoints share `functions/leadGuard.js`: origin allow-list, honeypot field `website`, name/phone validation, and sliding-window limits per IP (HMAC, never stored raw), per phone and site-wide, kept in the server-only `leadGuard` collection (`expireAt` is meant for a Firestore TTL policy). A limit is only recorded after Telegram accepted the message
 - `generateStudyPlan` — builds the student's daily study plan (`studyPlans/{uid}`); Claude (Haiku) supplies only skill weights/weekly focuses/advice, all scheduling is deterministic in `functions/planner.js`; 3 generations/week per user, full non-AI fallback
 - `dailyPlanBotWebhook` — Telegram webhook for @dailyplan_yes_bot: students link by sending their login email; mapping stored in `telegramLinks/{chatId}` (server-only collection)
 - `sendDailyPlanReminders` / `sendEveningNudges` — scheduled 07:00 / 20:00 Asia/Tashkent; morning task list and evening unfinished-tasks nudge; both auto-mark completed site tests server-side before checking
 
-Secrets (`CLAUDE_API_KEY`, `TELEGRAM_*`) live in `functions/.env` (gitignored; see `functions/.env.example`).
+Secrets (`CLAUDE_API_KEY`, `TELEGRAM_*`, optional `LEAD_TOKEN_SECRET`) live in `functions/.env` (gitignored; see `functions/.env.example`).
 
 ### Firestore
-Collections: `users`, `groups`, `results`, `feedbacks`, `readingTests`, `listeningTests`, `writingTests`, `fullmockTests`, `resultsReading`, `resultsListening`, `resultsWriting`, `resultFullmock`, `aiWritingFeedback`, `aiReadingAnalysis`, `userTargets`, `studyPlans`, `telegramLinks` (server-only).
+Collections: `users`, `groups`, `results`, `feedbacks`, `readingTests`, `listeningTests`, `writingTests`, `fullmockTests`, `resultsReading`, `resultsListening`, `resultsWriting`, `resultFullmock`, `aiWritingFeedback`, `aiReadingAnalysis`, `userTargets`, `studyPlans`, `telegramLinks` (server-only), `leadGuard` (server-only).
 
 Security rules are versioned in `firestore.rules` (deployed via `firebase deploy --only firestore`). Key invariants: tests require auth to read; students may only create their own results and can never change their own `role`; landing-page collections (`groups`, `results`, `feedbacks`) are public-read/admin-write. See `docs/SECURITY.md` for the threat model and remaining known gaps.
 
@@ -103,5 +105,6 @@ Firestore import/export tooling using the admin SDK + `serviceAccountKey.json` (
 - `firestore.rules` — Firestore security rules (source of truth, deploy after editing)
 - `sw.js` — Service Worker for offline caching of static assets (bump cache version when changing cached assets)
 - **Asset versions** — the landing (`index.html` → `style.css`, `lang.js`, `glass-effects.js`, `src/**`) and the mock test pages (`pages/mock/**`) load their CSS and ES modules with a `?v=` token, on the tags *and on every relative `import`*. When you change those files, bump the token everywhere in that tree (and the cache names in `sw.js`): the server sends no `Cache-Control`, so otherwise a browser can pair a new page with an old cached module — that took the reading test down once.
+- `analytics.js` — Google Analytics 4 (`G-C35MNGCK4V`), loaded as `<script src="/analytics.js?v=N">` in the head of every public page (landing, dashboard with `data-spa`, mock tests and results, ai-feedback, settings/user; not `settings/admin/`). Sends nothing on localhost unless `?ga_debug=1`. Site code reports through `window.yesTrack?.(name, params)` / `yesIdentify(uid, role)` (uid only, never names or emails); the dashboard reports each `#/` route itself (`src/RouteAnalytics.jsx`). Events: `generate_lead`, `login`, `contact_click`, `test_start`, `test_complete`, `ai_feedback_request`, `study_plan_generate`. Bump its `?v=` on every page when it changes
 - `firebase.json` / `.firebaserc` — Firebase project + deploy config
 - `docs/SECURITY.md` — security fixes done, pending manual actions, known gaps

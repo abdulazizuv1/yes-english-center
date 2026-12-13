@@ -3,14 +3,14 @@
  * Provides offline support and caching
  */
 
-const CACHE_NAME = 'yes-english-center-v10';
-const STATIC_CACHE = 'yes-static-v10';
-const DYNAMIC_CACHE = 'yes-dynamic-v10';
+const CACHE_NAME = 'yes-english-center-v12';
+const STATIC_CACHE = 'yes-static-v12';
+const DYNAMIC_CACHE = 'yes-dynamic-v12';
 // The mock tests (reading, listening, writing and the full mock that runs
 // them in turn) must reopen after a refresh with no internet, so their own
 // files (and the Firebase SDK they import) are kept here. Network first:
 // students always get the newest version while online.
-const TEST_CACHE = 'yes-tests-v7';
+const TEST_CACHE = 'yes-tests-v8';
 // The listening test keeps its recordings here itself (audioStore.js);
 // this worker only has to leave that cache alone.
 const LISTENING_AUDIO_CACHE = 'yes-listening-audio-v1';
@@ -147,7 +147,10 @@ self.addEventListener('fetch', (event) => {
     url.origin.includes('googleapis') ||
     url.origin.includes('gstatic') ||
     url.origin.includes('unpkg.com') ||
-    url.origin.includes('cdn.jsdelivr.net')
+    url.origin.includes('cdn.jsdelivr.net') ||
+    // Google Analytics: its tag and its hits go straight to the network
+    url.hostname.endsWith('googletagmanager.com') ||
+    url.hostname.endsWith('google-analytics.com')
   ) {
     return;
   }

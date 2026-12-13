@@ -5,6 +5,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { Buffer } from "node:buffer";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { validatePlanInput, fallbackWeights, buildPlan, bandFromScore } from "./planner.js";
+import {
+  allowOrigin, issueToken, readToken, spendNonce, releaseNonce, hit, LIMITS, ipDoc, phoneDoc,
+  cleanName, cleanPhone, pick, isBot,
+} from "./leadGuard.js";
+import { cleanAnswers, scoreAnswers } from "./levelTest.js";
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -640,48 +645,155 @@ ${clip(data.message, 2000)}`;
   });
 });
 
+const LEAD_GROUPS = {
+  general_english: "General English",
+  ielts: "IELTS",
+  sat: "SAT",
+  not_sure: "Пока не решил(а)",
+};
+
+function tashkentNow() {
+  return new Date().toLocaleString("ru-RU", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Tashkent",
+  });
+}
+
+/**
+ * Checks the shared lead windows for one address and phone without
+ * recording anything; `commit()` records them once the lead is out.
+ * Returns { ok: true, commit } or { ok: false, status, body }.
+ */
+async function leadWindows(req, phone) {
+  const keys = [
+    [phoneDoc(phone), LIMITS.leadsPerPhone, { status: 200, body: { success: true, duplicate: true } }],
+    [ipDoc("l", req), LIMITS.leadsPerIp, { status: 429, body: { error: "rate" } }],
+    ["site_leads", LIMITS.leadsSiteWide, { status: 429, body: { error: "busy" } }],
+  ];
+  for (const [key, limits, refusal] of keys) {
+    if (!(await hit(key, limits, { record: false }))) return { ok: false, ...refusal };
+  }
+  return { ok: true, commit: () => Promise.all(keys.map(([key, limits]) => hit(key, limits))) };
+}
+
 // Public endpoint for the landing-page contact form (visitors are not
-// signed in). Validates input server-side and keeps the bot token here.
-export const submitContactForm = functions.https.onRequest((req, res) => {
-  corsHandler(req, res, async () => {
-    if (req.method !== "POST") {
-      return res.status(405).json({ error: "Only POST requests are allowed" });
+// signed in). Validates input server-side and keeps the bot token here;
+// leadGuard.js limits how often one address or one phone can post.
+export const submitContactForm = functions.https.onRequest(async (req, res) => {
+  if (!allowOrigin(req, res)) return;
+  try {
+    const body = req.body || {};
+    if (!(await hit(ipDoc("a", req), LIMITS.attemptsPerIp))) {
+      return res.status(429).json({ error: "rate" });
     }
+    if (isBot(body)) return res.json({ success: true }); // say nothing useful to a script
 
-    const { name, phone, group, comment } = req.body || {};
-    if (!name || !phone || !group) {
-      return res.status(400).json({ error: "Missing required fields" });
-    }
+    const name = String(body.name ?? "").replace(/\s+/g, " ").trim();
+    const phone = cleanPhone(body.phone);
+    const group = pick(body.group, Object.keys(LEAD_GROUPS));
+    const comment = String(body.comment ?? "").trim();
+    const links = /(https?:\/\/|www\.|<[a-z/])/i;
+    if (name.length < 2 || name.length > 100 || links.test(name)) return res.status(400).json({ error: "name" });
+    if (!phone) return res.status(400).json({ error: "phone" });
+    if (!group) return res.status(400).json({ error: "group" });
+    if (comment.length > 1000 || links.test(comment)) return res.status(400).json({ error: "comment" });
 
-    const groupNames = {
-      general_english: "General English",
-      ielts: "IELTS",
-      sat: "SAT",
-    };
-
-    const dateStr = new Date().toLocaleString("ru-RU", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Asia/Tashkent",
-    });
+    const windows = await leadWindows(req, phone);
+    if (!windows.ok) return res.status(windows.status).json(windows.body);
 
     let message = `📩 <b>Новая заявка с сайта YES</b>\n`;
     message += `━━━━━━━━━━━━━━━━━━━━\n`;
     message += `👤 <b>ФИО:</b> ${escapeHtml(clip(name, 100))}\n`;
-    message += `📞 <b>Телефон:</b> ${escapeHtml(clip(phone, 30))}\n`;
-    message += `📚 <b>Группа:</b> ${groupNames[group] || escapeHtml(clip(group, 50))}\n`;
-    if (comment && String(comment).trim()) {
+    message += `📞 <b>Телефон:</b> ${escapeHtml(phone)}\n`;
+    message += `📚 <b>Группа:</b> ${LEAD_GROUPS[group]}\n`;
+    if (comment) {
       message += `💬 <b>Комментарий:</b> ${escapeHtml(clip(comment, 500))}\n`;
     }
     message += `━━━━━━━━━━━━━━━━━━━━\n`;
-    message += `🕐 <i>${dateStr}</i>`;
+    message += `🕐 <i>${tashkentNow()}</i>`;
 
     const ok = await sendTelegramMessage(message, { parseMode: "HTML" });
+    if (ok) await windows.commit();
     return res.status(ok ? 200 : 502).json({ success: ok });
-  });
+  } catch (err) {
+    console.error("submitContactForm failed:", err);
+    return res.status(500).json({ error: "server" });
+  }
+});
+
+// The landing page's free level test (src/modules/level-test/).
+//   { action: "start" }  → { token }: a signed start token, asked for when
+//                           the visitor starts the test
+//   { action: "submit", token, answers[20], name, phone, goal, lang, website }
+//                        → the lead goes to the Telegram chat with the level
+//                           scored HERE from the raw answers
+// The token is accepted only after the test has run for a while and only
+// once (leadGuard.js); addresses, phones and the whole site have limits.
+export const submitLevelTest = functions.https.onRequest(async (req, res) => {
+  if (!allowOrigin(req, res)) return;
+  try {
+    const body = req.body || {};
+    if (!(await hit(ipDoc("a", req), LIMITS.attemptsPerIp))) {
+      return res.status(429).json({ error: "rate" });
+    }
+
+    if (body.action === "start") {
+      if (!(await hit(ipDoc("t", req), LIMITS.tokensPerIp))) {
+        return res.status(429).json({ error: "rate" });
+      }
+      return res.json({ token: issueToken() });
+    }
+    if (body.action !== "submit") return res.status(400).json({ error: "action" });
+    if (isBot(body)) return res.json({ success: true });
+
+    const token = readToken(body.token);
+    if (!token.ok) {
+      const status = token.reason === "early" ? 425 : 403;
+      return res.status(status).json({ error: token.reason, wait: token.wait });
+    }
+
+    const name = cleanName(body.name);
+    const phone = cleanPhone(body.phone);
+    const answers = cleanAnswers(body.answers);
+    if (!name) return res.status(400).json({ error: "name" });
+    if (!phone) return res.status(400).json({ error: "phone" });
+    if (!answers) return res.status(400).json({ error: "answers" });
+    const goal = pick(body.goal, Object.keys(LEAD_GROUPS)) || "not_sure";
+    const lang = pick(body.lang, ["en", "ru", "uz"]) || "en";
+
+    const windows = await leadWindows(req, phone);
+    if (!windows.ok) return res.status(windows.status).json(windows.body);
+    // one lead per sitting: a replayed token is answered like a repeat
+    if (!(await spendNonce(token.nonce))) return res.json({ success: true, duplicate: true });
+
+    const r = scoreAnswers(answers);
+    const minutes = Math.max(1, Math.round(token.age / 60000));
+    let message = `🎯 <b>Тест уровня: новая заявка</b>\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `👤 <b>Имя:</b> ${escapeHtml(name)}\n`;
+    message += `📞 <b>Телефон:</b> ${escapeHtml(phone)}\n`;
+    message += `🏅 <b>Уровень:</b> ${r.level.id} · ${r.level.name} (${r.score}/${r.total})\n`;
+    message += `📊 Grammar ${r.parts.grammar.score}/${r.parts.grammar.total} · `;
+    message += `Vocabulary ${r.parts.vocabulary.score}/${r.parts.vocabulary.total} · `;
+    message += `Reading ${r.parts.reading.score}/${r.parts.reading.total}\n`;
+    if (r.answered < r.total) message += `⚠️ Без ответа: ${r.total - r.answered}\n`;
+    message += `🎓 <b>Интересует:</b> ${LEAD_GROUPS[goal]}\n`;
+    message += `🌐 Язык сайта: ${lang.toUpperCase()} · ⏱ ~${minutes} мин с начала теста\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `🕐 <i>${tashkentNow()}</i>`;
+
+    const ok = await sendTelegramMessage(message, { parseMode: "HTML" });
+    if (ok) await windows.commit();
+    else await releaseNonce(token.nonce);
+    return res.status(ok ? 200 : 502).json({ success: ok, level: r.level.id });
+  } catch (err) {
+    console.error("submitLevelTest failed:", err);
+    return res.status(500).json({ error: "server" });
+  }
 });
 
 export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds: 540 }, (req, res) => {

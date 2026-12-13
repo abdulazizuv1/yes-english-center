@@ -387,6 +387,7 @@ async function handleAiCheck() {
       throw new Error(`[${result.error}] ${result.message || response.status}`);
     }
 
+    window.yesTrack?.("ai_feedback_request", { test_type: "writing" });
     showFeedbackButton();
     window.location.href = `/pages/ai-feedback/?id=${currentResultId}`;
   } catch (err) {

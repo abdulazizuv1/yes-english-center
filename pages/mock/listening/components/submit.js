@@ -6,15 +6,15 @@
 // result id, so sending twice can never create two results (the old page
 // added a new result on every attempt to send), and a second send after a
 // silent success is recognised as already done.
-import { listeningState } from "./state.js?v=3.7";
-import { saveSession, clearSession } from "./session.js?v=3.7";
-import { gradeItems } from "../../engine/index.js?v=3.7";
-import { answeredMap } from "./questions.js?v=3.7";
-import { forgetAll } from "./audioStore.js?v=3.7";
+import { listeningState } from "./state.js?v=3.8";
+import { saveSession, clearSession } from "./session.js?v=3.8";
+import { gradeItems } from "../../engine/index.js?v=3.8";
+import { answeredMap } from "./questions.js?v=3.8";
+import { forgetAll } from "./audioStore.js?v=3.8";
 
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.7";
+} from "../../engine/account.js?v=3.8";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -94,6 +94,14 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
 
   const done = (attemptId) => {
     clearTimeout(retryTimer);
+    const p = listeningState.session?.payload;
+    window.yesTrack?.("test_complete", {
+      test_type: "listening",
+      test_id: listeningState.testId,
+      test_mode: listeningState.mode,
+      score: p?.score,
+      total: p?.total,
+    });
     clearSession();
     forgetAll(listeningState.tracks.map((t) => t.url));
     // let go of the sitting entirely: the save-before-leaving safety net

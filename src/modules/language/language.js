@@ -53,6 +53,8 @@ export function setLanguage(lang) {
   // apply immediately without hard reload
   updateLanguageSelectors(lang);
   applyTranslations(lang);
+  // parts of the page that write their own words (the level test) follow
+  document.dispatchEvent(new CustomEvent('yes:languagechange', { detail: { lang } }));
 }
 
 /**
