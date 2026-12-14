@@ -19,13 +19,14 @@
  * @module level-test/level-test
  */
 
-import { QUESTIONS, PARTS, PASSAGE, choiceValue, score } from './questions.js?v=20261213';
-import { T, LEVEL_COPY } from './i18n.js?v=20261213';
-import { getCurrentLanguage } from '../language/language.js?v=20261213';
-import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261213';
+import { QUESTIONS, PARTS, PASSAGE, choiceValue, score } from './questions.js?v=20261214';
+import { T, LEVEL_COPY } from './i18n.js?v=20261214';
+import { getCurrentLanguage } from '../language/language.js?v=20261214';
+import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261214';
 
 const ENDPOINT = 'https://us-central1-yes-english-center.cloudfunctions.net/submitLevelTest';
 const TELEGRAM = 'https://t.me/yescenter_uz';
+const PHONE = { href: 'tel:+998972717772', label: '+998 (97) 271 77 72' };
 const STORE = 'yes-level-test:v1';
 const LEAD_STORE = 'yes-level-lead:v1';
 const MIN_TEST_MS = 46 * 1000;               // the server's MIN_TEST_MS, plus a margin
@@ -377,6 +378,14 @@ function renderResult(r) {
               <a class="lt-tg" href="${TELEGRAM}" target="_blank" rel="noopener">${esc(tr.telegram)}</a>
             </div>
           </div>
+          <a class="lt-call" href="${PHONE.href}">
+            <span class="lt-call-icon">${icon('phone')}</span>
+            <span class="lt-call-copy">
+              <span class="lt-call-label">${esc(tr.callNow)}</span>
+              <span class="lt-call-number">${PHONE.label}</span>
+            </span>
+            ${icon('arrow-right')}
+          </a>
           <div class="lt-page-actions">
             <button type="button" class="lt-link" data-act="retake">${icon('rotate-ccw')} ${esc(tr.retake)}</button>
             <button type="button" class="lt-link" data-act="close">${esc(tr.close)}</button>

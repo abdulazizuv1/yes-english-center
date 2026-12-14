@@ -1261,6 +1261,68 @@
 }
 .lt-tg:hover { background: var(--primary-color, #1763e1); transform: translateY(-2px); }
 
+/* the phone, for those who would rather talk than wait for a call */
+.lt-call {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px 16px 16px;
+  border-radius: 22px;
+  text-decoration: none;
+  color: var(--ink, #0f1b3d);
+  background: #fff;
+  border: 1px solid rgba(23, 99, 225, 0.12);
+  box-shadow: 0 14px 34px rgba(31, 38, 135, 0.1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.lt-call:hover {
+  transform: translateY(-2px);
+  border-color: rgba(23, 99, 225, 0.35);
+  box-shadow: 0 20px 40px rgba(23, 99, 225, 0.16);
+}
+.lt-call:focus-visible { outline: 3px solid rgba(23, 99, 225, 0.45); outline-offset: 3px; }
+.lt-call-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, #22a06b, #1f8f5f);
+  box-shadow: 0 8px 18px rgba(34, 160, 107, 0.35);
+}
+.lt-call-icon::after {            /* a soft ring, like a phone ringing */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(34, 160, 107, 0.5);
+  animation: ltRing 2.4s ease-out infinite;
+}
+@keyframes ltRing {
+  0% { transform: scale(1); opacity: 1; }
+  70%, 100% { transform: scale(1.5); opacity: 0; }
+}
+.lt-call-icon .icon { width: 22px; height: 22px; }
+.lt-call-copy { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.lt-call-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted, #7a869f);
+}
+.lt-call-number {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.lt-call > .icon { width: 20px; height: 20px; color: var(--primary-color, #1763e1); transition: transform 0.2s ease; }
+.lt-call:hover > .icon { transform: translateX(4px); }
+
 .lt-page-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1363,7 +1425,8 @@
   .lt-preview,
   .lt-float,
   .lt-qcard,
-  .lt-burst i { animation: none !important; }
+  .lt-burst i,
+  .lt-call-icon::after { animation: none !important; }
   .lt-result *,
   .lt-result *::before { transition-duration: 0.01s !important; transition-delay: 0s !important; }
 }

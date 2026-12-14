@@ -4590,6 +4590,92 @@ html.lenis.lenis-smooth {
   animation: ctaSweep 0.8s ease-in-out 1;
 }
 
+/* the free level test, beside the booking button: a glass pill on the
+   blue strip, so the white booking button stays the brightest thing */
+.topbar-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px 0 12px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.topbar-test .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.topbar-test:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+.topbar-test:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .topbar-test {
+    height: 30px;
+    padding: 0 11px 0 9px;
+    font-size: 12px;
+  }
+}
+
+.topbar-test-short {
+  display: none;
+}
+
+/* narrowest phones: a one-word label, so the booking button keeps its own */
+@media (max-width: 480px) {
+  .topbar-test {
+    gap: 5px;
+    padding: 0 10px 0 8px;
+  }
+
+  .topbar-test .icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .topbar-test-full {
+    display: none;
+  }
+
+  .topbar-test-short {
+    display: inline;
+  }
+}
+
+/* the very narrowest: only the icon, round like the call button */
+@media (max-width: 360px) {
+  .topbar-test {
+    justify-content: center;
+    width: 30px;
+    padding: 0;
+  }
+
+  .topbar-test-short {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 /* the halo has to reach past the strip's edges, and on desktop the strip
    never folds away, so it need not clip */
 @media (min-width: 769px) {

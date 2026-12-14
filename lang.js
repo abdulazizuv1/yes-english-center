@@ -529,4 +529,14 @@ window.langArr = {
         "ru": "Бесплатно и без регистрации — ответы остаются на вашем устройстве.",
         "uz": "Bepul, ro'yxatdan o'tmasdan — javoblaringiz qurilmangizda qoladi."
     },
+    "lng_topbar_test": {
+        "en": "Free test",
+        "ru": "Бесплатный тест",
+        "uz": "Bepul test"
+    },
+    "lng_topbar_test_short": {
+        "en": "Test",
+        "ru": "Тест",
+        "uz": "Test"
+    },
 };
