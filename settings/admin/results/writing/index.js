@@ -35,10 +35,14 @@ function countWords(text) {
   return text.trim().split(/\s+/).filter(word => word.length > 0).length;
 }
 
+/** Students write parts of these records, so nothing reaches the page unescaped. */
+const esc = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
 function formatTestId(testId) {
   if (!testId) return { text: "Unknown", class: "test-unknown" };
   
-  const testNumber = testId.replace(/[^0-9]/g, '');
+  const testNumber = String(testId).replace(/[^0-9]/g, '');
   
   switch (testId.toLowerCase()) {
     case 'test-1':
@@ -151,7 +155,7 @@ async function loadResults() {
       const email = data.email || data.name || "Unknown Student";
       const task1 = data.task1Content || data.task1 || "";
       const task2 = data.task2Content || data.task2 || "";
-      const testId = data.testId || "test-1";
+      const testId = String(data.testId || "test-1");
       const createdAt = data.submittedAt || data.createdAt;
       
       // Calculate word counts
@@ -168,18 +172,18 @@ async function loadResults() {
       row.style.cursor = "pointer";
 
       row.innerHTML = `
-        <td class="email-cell" data-label="Student">${email}</td>
+        <td class="email-cell" data-label="Student">${esc(email)}</td>
         <td data-label="Test">
-          <span class="test-badge ${testInfo.class}">${testInfo.text}</span>
+          <span class="test-badge ${esc(testInfo.class)}">${esc(testInfo.text)}</span>
         </td>
         <td class="word-count-cell" data-label="Words">
-          <div class="word-count-badge" style="background: ${wordCountColor};">${totalWords}</div>
-          <div class="tasks-info">T1: ${task1Words} | T2: ${task2Words}</div>
+          <div class="word-count-badge" style="background: ${esc(wordCountColor)};">${esc(totalWords)}</div>
+          <div class="tasks-info">T1: ${esc(task1Words)} | T2: ${esc(task2Words)}</div>
         </td>
         <td data-label="Status">
-          <span class="completion-status ${completionStatus.class}">${completionStatus.text}</span>
+          <span class="completion-status ${esc(completionStatus.class)}">${esc(completionStatus.text)}</span>
         </td>
-        <td data-label="Date" style="color: #64748b; font-size: 14px;">${dateFormatted}</td>
+        <td data-label="Date" style="color: #64748b; font-size: 14px;">${esc(dateFormatted)}</td>
         <td data-label="Action">
           <button class="deleteBtn" title="Delete Result">
             🗑️ Delete
@@ -190,7 +194,7 @@ async function loadResults() {
       // Navigate to result page on row click (except delete button)
       row.addEventListener("click", (e) => {
         if (!e.target.closest(".deleteBtn")) {
-          window.location.href = `/pages/mock/writing/resultWriting.html?id=${docSnap.id}`;
+          window.location.href = `/pages/mock/writing/resultWriting.html?id=${encodeURIComponent(docSnap.id)}`;
         }
       });
 
@@ -288,7 +292,7 @@ async function loadResults() {
             <td colspan="6" style="text-align: center; padding: 40px; color: #64748b;">
               <div style="font-size: 48px; margin-bottom: 20px;">🔍</div>
               <h3>No Results Found</h3>
-              <p>No results match "<strong>${searchTerm}</strong>"</p>
+              <p>No results match "<strong>${esc(searchTerm)}</strong>"</p>
             </td>
           `;
           
@@ -337,7 +341,7 @@ async function loadResults() {
             <div style="font-size: 48px; margin-bottom: 20px;">⚠️</div>
             <h3>Failed to Load Results</h3>
             <p>There was an error loading the writing test results.</p>
-            <p style="font-size: 14px; margin-top: 10px;">Error: ${error.message}</p>
+            <p style="font-size: 14px; margin-top: 10px;">Error: ${esc(error.message)}</p>
             <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer;">
               🔄 Retry
             </button>

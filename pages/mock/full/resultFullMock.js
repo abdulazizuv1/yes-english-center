@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { reviewFromStored, scoreNotice } from "../engine/index.js?v=3.9";
+import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.10";
 
 
 const app = initializeApp(firebaseConfig);
@@ -220,14 +220,14 @@ function renderBreakdown(containerId, answers, correctAnswers, label, storedScor
     answerDiv.innerHTML = `
       <div class="answer-header">
         <span class="status-icon">${ICONS[row.status]}</span>
-        <strong>Question ${row.number}</strong>
+        <strong>Question ${esc(row.number)}</strong>
       </div>
       <div class="answer-content">
         <div class="user-answer">
-          <strong>Your Answer:</strong> ${row.userDisplay || "<i>Not answered</i>"}
+          <strong>Your Answer:</strong> ${esc(row.userDisplay) || "<i>Not answered</i>"}
         </div>
         <div class="correct-answer">
-          <strong>Correct Answer:</strong> ${row.expectedDisplay || "<i>No data</i>"}
+          <strong>Correct Answer:</strong> ${esc(row.expectedDisplay) || "<i>No data</i>"}
         </div>
       </div>
     `;

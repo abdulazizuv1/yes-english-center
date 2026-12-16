@@ -183,6 +183,10 @@ export const LIMITS = {
   leadsPerIp: [{ ms: 2 * 60 * 1000, max: 1 }, { ms: DAY, max: 3 }],
   // one lead per phone number per 12 hours
   leadsPerPhone: [{ ms: 12 * HOUR, max: 1 }],
+  // signed-in students: Telegram notices about finished tests and feedback
+  noticesPerStudent: [{ ms: HOUR, max: 20 }, { ms: DAY, max: 40 }],
+  // signed-in students: links that connect the Daily Plan bot
+  linkCodesPerStudent: [{ ms: HOUR, max: 15 }],
   // the whole site: a flood never buries the chat
   leadsSiteWide: [{ ms: HOUR, max: 40 }, { ms: DAY, max: 300 }],
 };

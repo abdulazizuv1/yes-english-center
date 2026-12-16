@@ -12,20 +12,20 @@
 // (?mode=analyse) has no time limit: a stopwatch counts up instead, and
 // "Clear all" empties the test to start it again. Both finish the same way
 // and save the same result.
-import { readingState } from "./state.js?v=3.9";
-import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.9";
-import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession, TEST_DURATION_MS } from "./session.js?v=3.9";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.9";
-import { buildFooter, updateFooter } from "./nav.js?v=3.9";
-import { initMarks } from "./marks.js?v=3.9";
-import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.9";
-import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.9";
-import { initChrome, applySettings } from "./chrome.js?v=3.9";
-import { onAnswerChange } from "./engineCtx.js?v=3.9";
-import { initStaffControls, isPaused } from "./staff.js?v=3.9";
-import { initClear } from "./clear.js?v=3.9";
-import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.9";
-import { initLeave } from "../../engine/leave.js?v=3.9";
+import { readingState } from "./state.js?v=3.10";
+import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.10";
+import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession, TEST_DURATION_MS } from "./session.js?v=3.10";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.10";
+import { buildFooter, updateFooter } from "./nav.js?v=3.10";
+import { initMarks } from "./marks.js?v=3.10";
+import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.10";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.10";
+import { initChrome, applySettings } from "./chrome.js?v=3.10";
+import { onAnswerChange } from "./engineCtx.js?v=3.10";
+import { initStaffControls, isPaused } from "./staff.js?v=3.10";
+import { initClear } from "./clear.js?v=3.10";
+import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.10";
+import { initLeave } from "../../engine/leave.js?v=3.10";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);

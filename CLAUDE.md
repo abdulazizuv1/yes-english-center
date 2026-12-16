@@ -63,7 +63,7 @@ The main app uses a module orchestrator pattern. Each module has a single respon
 | `utils/` | Shared helpers, performance tracking |
 
 ### Cloud Functions (`functions/index.js`)
-HTTP functions; all except `submitContactForm` require a Firebase ID token:
+HTTP functions; all except the two public lead endpoints and the Telegram webhook require a Firebase ID token **and** a `users` profile (`memberFrom` in `functions/access.js`, which also holds the CORS origin list, the own-bucket image check and the bot's one-time codes):
 - `createUser` / `deleteUser` — admin-only user management
 - `generateAIFeedback` — Claude API grading of IELTS writing; 5 requests/week per user (RTDB counter, `WRITING_WEEKLY_LIMIT`), results cached in `aiWritingFeedback`. `WRITING_MODEL` (Opus 5.5, effort `high`) judges only the four criteria; task and overall bands are counted in `functions/writingBands.js` (task average rounded down to a half band), and the feedback page and dashboard re-count them the same way for older records
 - `analyzeReadingAnalysis` — Claude API check of reading-analysis worksheets; 5/week per user
@@ -71,15 +71,16 @@ HTTP functions; all except `submitContactForm` require a Firebase ID token:
 - `submitContactForm` — public endpoint for the landing-page contact form
 - `submitLevelTest` — public endpoint for the level test: `action:"start"` issues a signed token, `action:"submit"` checks it (≥45 s old, single use), re-scores the answers and sends the lead to Telegram. Both public endpoints share `functions/leadGuard.js`: origin allow-list, honeypot field `website`, name/phone validation, and sliding-window limits per IP (HMAC, never stored raw), per phone and site-wide, kept in the server-only `leadGuard` collection (`expireAt` is meant for a Firestore TTL policy). A limit is only recorded after Telegram accepted the message
 - `generateStudyPlan` — builds the student's daily study plan (`studyPlans/{uid}`); Claude (Haiku) supplies only skill weights/weekly focuses/advice, all scheduling is deterministic in `functions/planner.js`; 3 generations/week per user, full non-AI fallback
-- `dailyPlanBotWebhook` — Telegram webhook for @dailyplan_yes_bot: students link by sending their login email; mapping stored in `telegramLinks/{chatId}` (server-only collection)
+- `createTelegramLink` — a one-time link (30 min, `telegramCodes`) that the Daily Plan page shows as "Connect Telegram"
+- `dailyPlanBotWebhook` — Telegram webhook for @dailyplan_yes_bot: `/start <code>` from that link ties the chat to the account (an email alone no longer does); mapping stored in `telegramLinks/{chatId}` (server-only collection)
 - `sendDailyPlanReminders` / `sendEveningNudges` — scheduled 07:00 / 20:00 Asia/Tashkent; morning task list and evening unfinished-tasks nudge; both auto-mark completed site tests server-side before checking
 
 Secrets (`CLAUDE_API_KEY`, `TELEGRAM_*`, optional `LEAD_TOKEN_SECRET`) live in `functions/.env` (gitignored; see `functions/.env.example`).
 
 ### Firestore
-Collections: `users`, `groups`, `results`, `feedbacks`, `readingTests`, `listeningTests`, `writingTests`, `fullmockTests`, `resultsReading`, `resultsListening`, `resultsWriting`, `resultFullmock`, `aiWritingFeedback`, `aiReadingAnalysis`, `userTargets`, `studyPlans`, `telegramLinks` (server-only), `leadGuard` (server-only).
+Collections: `users`, `groups`, `results`, `feedbacks`, `readingTests`, `listeningTests`, `writingTests`, `fullmockTests`, `resultsReading`, `resultsListening`, `resultsWriting`, `resultFullmock`, `aiWritingFeedback`, `aiReadingAnalysis`, `userTargets`, `studyPlans`, `telegramLinks`, `telegramCodes`, `leadGuard` (server-only).
 
-Security rules are versioned in `firestore.rules` (deployed via `firebase deploy --only firestore`). Key invariants: tests require auth to read; students may only create their own results and can never change their own `role`; landing-page collections (`groups`, `results`, `feedbacks`) are public-read/admin-write. See `docs/SECURITY.md` for the threat model and remaining known gaps.
+Security rules are versioned in `firestore.rules` and `storage.rules` (deployed via `firebase deploy --only firestore,storage`). Storage is admin-only except a student's own `profilePictures`; pages show files through tokenised download links, which do not pass the rules. Key invariants: tests require auth to read; students may only create their own results (under their own sign-in email) and can never change their own `role` or `email`; only staff may list `users` (a student query needs `limit(1)`); public sign-up is switched off in Firebase Auth, accounts are made by `createUser`; landing-page collections (`groups`, `results`, `feedbacks`) are public-read/admin-write. See `docs/SECURITY.md` for the threat model and remaining known gaps.
 
 ### Role-Based Access
 Three roles stored in Firestore `users` collection: `admin`, `teacher`, `student`. Cloud Functions verify admin role via Firestore before privileged operations. Frontend routes check role after auth; Firestore rules enforce it server-side.

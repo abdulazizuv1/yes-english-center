@@ -11,7 +11,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { initReadingTest } from "./components/init.js?v=3.9";
+import { initReadingTest } from "./components/init.js?v=3.10";
 
 const app = initializeApp(firebaseConfig);
 

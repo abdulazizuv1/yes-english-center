@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Every page shows files through their download links (they carry a token and
+// do not pass these rules), so nobody needs to read or list the bucket itself.
+// Uploads are made by admins; a student may only replace their own picture.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isPicture() {
+      return request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.contentType != 'image/svg+xml';
+    }
+
+    // the dashboard saves profilePictures/{uid}, the old settings page
+    // profilePictures/{uid}/{file}
+    match /profilePictures/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && isPicture();
+    }
+    match /profilePictures/{uid}/{file} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && isPicture();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

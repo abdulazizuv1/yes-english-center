@@ -12,9 +12,9 @@ export {
   normalizeMapLabelling,
   questionIdsOf,
   optionList,
-} from "./normalize.js?v=3.9";
-export { splitAnswerVariants, textAnswerCorrect, gradeItem, gradeItems } from "./grade.js?v=3.9";
-export { renderItem, gapInlineHTML } from "./render.js?v=3.9";
+} from "./normalize.js?v=3.10";
+export { splitAnswerVariants, textAnswerCorrect, gradeItem, gradeItems } from "./grade.js?v=3.10";
+export { renderItem, gapInlineHTML } from "./render.js?v=3.10";
 export {
   reviewRows,
   reviewFromStored,
@@ -22,4 +22,5 @@ export {
   scoreNotice,
   formatExpected,
   answerLabel,
-} from "./review.js?v=3.9";
+  esc,
+} from "./review.js?v=3.10";

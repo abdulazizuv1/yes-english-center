@@ -57,7 +57,6 @@ const ERROR_MESSAGES = {
     network: 'Network error — check your connection and try again.',
 };
 
-const TG_BOT_USERNAME = 'dailyplan_yes_bot';
 
 function fmtWeekRange(firstDate, lastDate) {
     const a = new Date(`${firstDate}T12:00:00`);
@@ -389,8 +388,33 @@ function OptionsMenu({ onAdjust, onDelete }) {
     );
 }
 
-/* ═══════════════ Telegram instructions modal ═══════════════ */
+/* ═══════════════ Telegram link modal ═══════════════ */
+const TG_LINK_URL = 'https://us-central1-yes-english-center.cloudfunctions.net/createTelegramLink';
+
 function TelegramModal({ onClose }) {
+    const { user } = useAuth();
+    // the link carries a one-time code that ties the chat to this account
+    const [link, setLink] = useState(null);
+    const [error, setError] = useState('');
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const idToken = await user.getIdToken();
+                const res = await fetch(TG_LINK_URL, { method: 'POST', headers: { Authorization: `Bearer ${idToken}` } });
+                const data = await res.json().catch(() => ({}));
+                if (cancelled) return;
+                if (res.ok && data.url) setLink(data.url);
+                else setError(res.status === 429 ? 'Too many tries. Please try again in an hour.' : 'The link could not be made.');
+            } catch {
+                if (!cancelled) setError('Network error. Check your connection.');
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [user, attempt]);
+
     return (
         <div className="modal-overlay" onClick={onClose}>
             <div className="modal card" onClick={(e) => e.stopPropagation()}>
@@ -399,15 +423,24 @@ function TelegramModal({ onClose }) {
                 <h3>Daily reminders in Telegram</h3>
                 <p className="modal-sub">Tasks every morning at 7:00 — and a reminder at 20:00 if something is unfinished</p>
                 <ol className="tg-steps">
-                    <li>Open <a href={`https://t.me/${TG_BOT_USERNAME}`} target="_blank" rel="noreferrer">@{TG_BOT_USERNAME} <ExternalLink size={12} /></a> in Telegram</li>
-                    <li>Press <strong>Start</strong></li>
-                    <li>Send the bot the <strong>email you log in with</strong> on this site</li>
+                    <li>Press <strong>Connect Telegram</strong> below</li>
+                    <li>In the bot, press <strong>Start</strong></li>
                     <li>Done — at 7:00 the bot sends today's tasks, at 20:00 it checks your progress</li>
                 </ol>
-                <p className="tg-note">To turn reminders off, send <code>/stop</code> to the bot.</p>
-                <a className="btn-primary tg-open" href={`https://t.me/${TG_BOT_USERNAME}`} target="_blank" rel="noreferrer">
-                    <Send size={16} /> Open the bot
-                </a>
+                <p className="tg-note">
+                    The link is personal, works once and for 30 minutes. To turn reminders off, send <code>/stop</code> to the bot.
+                </p>
+                {link ? (
+                    <a className="btn-primary tg-open" href={link} target="_blank" rel="noreferrer" onClick={onClose}>
+                        <Send size={16} /> Connect Telegram
+                    </a>
+                ) : error ? (
+                    <button className="btn-primary tg-open" onClick={() => { setError(''); setAttempt((n) => n + 1); }}>
+                        <RotateCcw size={16} /> {error} Try again
+                    </button>
+                ) : (
+                    <button className="btn-primary tg-open" disabled>Preparing your link…</button>
+                )}
             </div>
         </div>
     );

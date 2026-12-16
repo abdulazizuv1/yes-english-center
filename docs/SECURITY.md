@@ -15,6 +15,19 @@ Status of the July 2026 security cleanup, plus the actions that still need a hum
 | `functions/index.js` was gitignored (no backend version history) | Tracked in git; secrets moved to `functions/.env` (still ignored) |
 | cPanel deploy copied `mock-tests/` (answer JSONs) and `functions/` source to the public web root | `.cpanel.yml` now removes them after copy |
 
+### December 2026
+
+| Issue | Fix |
+|---|---|
+| Student-written text (name, answers) printed as HTML on staff result pages — stored XSS | Escaped on every result page; rules only accept the student's own sign-in email as the name |
+| Any signed-in student could overwrite, delete or list files in Storage | `storage.rules`: admin-only, except the student's own profile picture |
+| Anyone could create an account through the public Firebase API | Sign-up switched off; signed-in functions also require a `users` profile |
+| Any student could list all users' names and emails | Own profile only; lists are for staff |
+| Daily Plan bot linked to any account by its email | One-time link from the dashboard |
+| AI endpoints accepted documents of any size and fetched any image link | Size caps; only images from our own bucket |
+| Vulnerable packages in `functions/` (5 critical, 7 high) | Updated; 8 moderate remain, they need firebase-admin 14 |
+| Source folders served by the web server | `.htaccess` in `functions/`, `mock-tests/`, `docs/`, `.claude/`, `pages/dashboard/src/` |
+
 ## ⚠️ Actions required (cannot be done from code)
 
 1. **Revoke all three exposed Telegram bot tokens** via @BotFather (`/revoke`):
@@ -30,7 +43,6 @@ Status of the July 2026 security cleanup, plus the actions that still need a hum
    firebase deploy --only functions --project yes-english-center
    firebase deploy --only firestore --project yes-english-center
    ```
-4. Review **Storage rules** in the Firebase console (not versioned here yet).
 
 ## 🔜 Known remaining weaknesses (by design of the current architecture)
 
@@ -42,5 +54,5 @@ Status of the July 2026 security cleanup, plus the actions that still need a hum
   client-side grading — same root cause as above).
 - **`accessPin` is stored on the test document**, so any signed-in student can read
   it. Real fix: move PINs to an admin-only collection checked by a Cloud Function.
-- **Realtime Database rules** (used for AI rate-limit counters) are not versioned
-  here; the client never touches RTDB, but verify the rules are locked down.
+- **Realtime Database rules** (AI rate-limit counters) are not versioned here.
+  Checked in December 2026: a student reads only their own counter, nobody writes.

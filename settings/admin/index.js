@@ -187,9 +187,9 @@ async function loadGroups() {
       img.style.borderRadius = "50%";
 
       const name = document.createElement("div");
-      name.innerHTML = `<strong>${data.name}</strong><br>${
-        data.position || ""
-      }`;
+      const strong = document.createElement("strong");
+      strong.textContent = data.name || "";
+      name.append(strong, document.createElement("br"), data.position || "");
 
       div.appendChild(img);
       div.appendChild(name);

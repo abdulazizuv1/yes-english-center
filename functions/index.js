@@ -11,11 +11,13 @@ import {
 } from "./leadGuard.js";
 import { cleanAnswers, scoreAnswers } from "./levelTest.js";
 import { withCountedBands } from "./writingBands.js";
+import { memberFrom, siteOrigin, isDocId, fetchTaskImage, isSiteFile, issueLinkCode, spendLinkCode } from "./access.js";
 
 admin.initializeApp();
 const db = admin.firestore();
 const auth = admin.auth();
-const corsHandler = cors({ origin: true });
+const corsHandler = cors({ origin: siteOrigin });
+const ROLES = ["student", "teacher", "admin"];
 
 export const createUser = functions.https.onRequest((req, res) => {
   corsHandler(req, res, async () => {
@@ -27,6 +29,12 @@ export const createUser = functions.https.onRequest((req, res) => {
 
     if (!email || !password || !role) {
       return res.status(400).send("Missing data fields.");
+    }
+    if (!ROLES.includes(role)) {
+      return res.status(400).send("Unknown role.");
+    }
+    if (![email, password, username ?? "", name ?? ""].every((v) => typeof v === "string" && v.length <= 200)) {
+      return res.status(400).send("Invalid data fields.");
     }
 
     try {
@@ -99,7 +107,7 @@ export const deleteUser = functions.https.onRequest((req, res) => {
     }
 
     const { uid } = req.body;
-    if (!uid) {
+    if (!isDocId(uid)) {
       return res.status(400).send("Missing UID");
     }
 
@@ -131,6 +139,8 @@ export const deleteUser = functions.https.onRequest((req, res) => {
 const CLAUDE_MODEL = "claude-sonnet-4-6";         // reading analysis
 const WRITING_MODEL = "claude-opus-5-5";          // writing feedback
 const WRITING_WEEKLY_LIMIT = 5;                   // AI checks per student; shown in pages/mock/writing/resultWriting.js
+const MAX_ESSAY_CHARS = 15000;                      // each answer and question: about 2,500 words
+const MAX_TABLE_CHARS = 60000;                      // a reading-analysis worksheet
 const WRITING_FALLBACK_MODEL = "claude-sonnet-4-6"; // if the first one declines an essay
 
 const SYSTEM_PROMPT = `You are a strict IELTS Writing examiner. Grade honestly using official band descriptors. Never inflate scores.
@@ -400,17 +410,12 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
       return res.status(401).json({ error: "Missing or invalid Authorization header." });
     }
 
-    let uid;
-    try {
-      const idToken = bearerToken.split("Bearer ")[1];
-      const decoded = await auth.verifyIdToken(idToken);
-      uid = decoded.uid;
-    } catch (err) {
-      return res.status(401).json({ error: "Invalid ID token." });
-    }
+    const member = await memberFrom(req);
+    if (member.error) return res.status(member.status).json({ error: member.error });
+    const { uid } = member;
 
     const { submissionId } = req.body;
-    if (!submissionId) {
+    if (!isDocId(submissionId)) {
       return res.status(400).json({ error: "Missing submissionId" });
     }
 
@@ -426,6 +431,22 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
       }
     } catch (err) {
       console.error("Firestore check error:", err);
+      return res.status(500).json({ error: "firestore_failed" });
+    }
+
+    // The submission, also before the rate limit: a wrong id costs nothing
+    let submission;
+    try {
+      const docSnap = await db.collection("resultsWriting").doc(submissionId).get();
+      if (!docSnap.exists) {
+        return res.status(404).json({ error: "Submission not found" });
+      }
+      submission = docSnap.data();
+      if (submission.userId !== uid) {
+        return res.status(403).json({ error: "Not your submission" });
+      }
+    } catch (err) {
+      console.error("Firestore fetch error:", err);
       return res.status(500).json({ error: "firestore_failed" });
     }
 
@@ -452,23 +473,10 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
       return res.status(429).json({ error: "limit_reached", used: WRITING_WEEKLY_LIMIT, max: WRITING_WEEKLY_LIMIT });
     }
 
-    // Fetch the writing submission from Firestore
-    let submission;
-    try {
-      const docSnap = await db.collection("resultsWriting").doc(submissionId).get();
-      if (!docSnap.exists) {
-        return res.status(404).json({ error: "Submission not found" });
-      }
-      submission = docSnap.data();
-      if (submission.userId !== uid) {
-        return res.status(403).json({ error: "Not your submission" });
-      }
-    } catch (err) {
-      console.error("Firestore fetch error:", err);
-      return res.status(500).json({ error: "firestore_failed" });
-    }
-
-    const { task1Content, task2Content, task1Question, task2Question, task1ImageUrl } = submission;
+    // The student's browser wrote this document, so its size is checked here
+    const { task1ImageUrl } = submission;
+    const [task1Content, task2Content, task1Question, task2Question] =
+      ["task1Content", "task2Content", "task1Question", "task2Question"].map((key) => clip(submission[key], MAX_ESSAY_CHARS));
 
     // Build Claude message content
     const userContent = [];
@@ -476,10 +484,7 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
     // Attach Task 1 image if available
     if (task1ImageUrl) {
       try {
-        const imgRes = await fetch(task1ImageUrl);
-        const buf = await imgRes.arrayBuffer();
-        const base64 = Buffer.from(buf).toString("base64");
-        const mime = imgRes.headers.get("content-type") || "image/jpeg";
+        const { base64, mime } = await fetchTaskImage(task1ImageUrl);
         userContent.push({ type: "text", text: "Task 1 image (the chart/graph the student described):" });
         userContent.push({ type: "image", source: { type: "base64", media_type: mime, data: base64 } });
       } catch (imgErr) {
@@ -583,11 +588,10 @@ export const sendTestNotification = functions.https.onRequest((req, res) => {
       return res.status(401).json({ error: "Missing or invalid Authorization header." });
     }
 
-    let decoded;
-    try {
-      decoded = await auth.verifyIdToken(bearerToken.split("Bearer ")[1]);
-    } catch {
-      return res.status(401).json({ error: "Invalid ID token." });
+    const member = await memberFrom(req);
+    if (member.error) return res.status(member.status).json({ error: member.error });
+    if (!(await hit(`t_${member.uid}`, LIMITS.noticesPerStudent).catch(() => true))) {
+      return res.status(429).json({ error: "rate" });
     }
 
     const { type, data } = req.body;
@@ -596,7 +600,7 @@ export const sendTestNotification = functions.https.onRequest((req, res) => {
     }
 
     // Identity comes from the verified token, not the request body
-    const student = decoded.email || decoded.uid;
+    const student = member.email || member.uid;
 
     let message;
     if (type === "writing") {
@@ -609,7 +613,7 @@ export const sendTestNotification = functions.https.onRequest((req, res) => {
 
 📋 *TASK 1 (${data.task1WordCount || 0} words)*
 ❓ *Question:* ${clip(data.task1Question, 300)}
-${data.task1ImageUrl ? `🖼️ [View Image](${data.task1ImageUrl})` : ""}
+${isSiteFile(data.task1ImageUrl) ? `🖼️ [View Image](${data.task1ImageUrl})` : ""}
 
 📝 *Answer:* ${clip(data.task1Content, 1200)}
 
@@ -827,20 +831,17 @@ export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds
       return res.status(401).json({ error: "Missing or invalid Authorization header." });
     }
 
-    let uid, userEmail;
-    try {
-      const idToken = bearerToken.split("Bearer ")[1];
-      const decoded = await auth.verifyIdToken(idToken);
-      uid = decoded.uid;
-      userEmail = decoded.email || null;
-    } catch {
-      return res.status(401).json({ error: "Invalid ID token." });
-    }
+    const member = await memberFrom(req);
+    if (member.error) return res.status(member.status).json({ error: member.error });
+    const { uid, email: userEmail } = member;
 
     // questionsData is passed directly in the request body — no pre-existing Firestore doc needed
     const { mode, testId, testTitle, fileName, questionsData } = req.body;
     if (!questionsData) {
       return res.status(400).json({ error: "Missing questionsData" });
+    }
+    if (JSON.stringify(questionsData).length > MAX_TABLE_CHARS) {
+      return res.status(413).json({ error: "too_large" });
     }
 
     // Weekly rate limit — 5/week
@@ -865,7 +866,7 @@ export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds
 
     // Fetch passage if with_passage mode
     let passageText = null;
-    if (mode === "with_passage" && testId) {
+    if (mode === "with_passage" && isDocId(testId)) {
       try {
         const testSnap = await db.collection("readingTests").doc(testId).get();
         if (testSnap.exists) {
@@ -931,10 +932,10 @@ export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds
       const docRef = await db.collection("aiReadingAnalysis").add({
         userId: uid,
         userEmail,
-        testId: testId || null,
-        testTitle: testTitle || null,
-        mode: mode || "without_passage",
-        fileName: fileName || "unknown.xlsx",
+        testId: isDocId(testId) ? testId : null,
+        testTitle: clip(testTitle, 200) || null,
+        mode: mode === "with_passage" ? mode : "without_passage",
+        fileName: clip(fileName, 200) || "unknown.xlsx",
         submittedAt: admin.firestore.FieldValue.serverTimestamp(),
         status: "completed",
         aiResult,
@@ -998,14 +999,9 @@ export const generateStudyPlan = functions.https.onRequest((req, res) => {
       return res.status(401).json({ error: "Missing or invalid Authorization header." });
     }
 
-    let uid, email;
-    try {
-      const decoded = await auth.verifyIdToken(bearerToken.split("Bearer ")[1]);
-      uid = decoded.uid;
-      email = decoded.email || null;
-    } catch {
-      return res.status(401).json({ error: "Invalid ID token." });
-    }
+    const member = await memberFrom(req);
+    if (member.error) return res.status(member.status).json({ error: member.error });
+    const { uid, email } = member;
 
     const input = validatePlanInput(req.body || {});
     if (input.error) {
@@ -1168,9 +1164,34 @@ export const generateStudyPlan = functions.https.onRequest((req, res) => {
 });
 
 /* ═══════════════ Daily Plan Telegram bot ═══════════════
-   Separate bot (@dailyplan_yes_bot). Students link themselves by sending
-   their login email to the bot; a scheduled function then sends them their
-   pending tasks every morning. Token lives in functions/.env. */
+   Separate bot (@dailyplan_yes_bot). The signed-in student gets a one-time
+   link from the dashboard (createTelegramLink); opening it presses Start with
+   a code, which ties that chat to their account. An email alone proves
+   nothing, so it no longer links. A scheduled function then sends the pending
+   tasks every morning. Token lives in functions/.env. */
+
+const DAILYPLAN_BOT = "dailyplan_yes_bot";
+const PLAN_PAGE = "https://yescenter.uz/pages/dashboard/#/plan";
+
+export const createTelegramLink = functions.https.onRequest((req, res) => {
+  corsHandler(req, res, async () => {
+    if (req.method !== "POST") {
+      return res.status(405).json({ error: "Only POST requests are allowed" });
+    }
+    const member = await memberFrom(req);
+    if (member.error) return res.status(member.status).json({ error: member.error });
+    try {
+      if (!(await hit(`c_${member.uid}`, LIMITS.linkCodesPerStudent))) {
+        return res.status(429).json({ error: "rate" });
+      }
+      const code = await issueLinkCode(member.uid);
+      return res.status(200).json({ url: `https://t.me/${DAILYPLAN_BOT}?start=${code}` });
+    } catch (err) {
+      console.error("createTelegramLink failed:", err);
+      return res.status(500).json({ error: "server" });
+    }
+  });
+});
 
 async function sendDailyPlanBotMessage(chatId, text) {
   const token = process.env.DAILYPLAN_BOT_TOKEN;
@@ -1201,18 +1222,18 @@ function formatTasksMessage(name, day) {
   const pending = day.tasks.filter((t) => t.status === "pending");
   if (!pending.length) return null;
   const totalMin = pending.reduce((sum, t) => sum + (t.minutes || 0), 0);
-  let msg = `☀️ Good morning${name ? `, ${name}` : ""}!\n📋 <b>Your study plan for today</b>\n`;
-  if (day.focus) msg += `<i>Week focus: ${day.focus}</i>\n`;
+  let msg = `☀️ Good morning${name ? `, ${escapeHtml(name)}` : ""}!\n📋 <b>Your study plan for today</b>\n`;
+  if (day.focus) msg += `<i>Week focus: ${escapeHtml(day.focus)}</i>\n`;
   msg += `\n`;
   pending.forEach((t, i) => {
-    msg += `${i + 1}. ${t.title}${t.minutes ? ` — ~${t.minutes} min` : ""}\n`;
+    msg += `${i + 1}. ${escapeHtml(t.title)}${t.minutes ? ` — ~${t.minutes} min` : ""}\n`;
   });
   msg += `\n⏱ Total: ~${totalMin} min`;
   msg += `\n\nOpen your plan: https://yescenter.uz/pages/dashboard/#/plan`;
   return msg;
 }
 
-// Telegram webhook: /start → ask for email; email → link chat to student
+// Telegram webhook: /start <code> links the chat, /stop unlinks it
 export const dailyPlanBotWebhook = functions.https.onRequest(async (req, res) => {
   if (req.method !== "POST") {
     return res.status(405).send("Only POST");
@@ -1233,41 +1254,38 @@ export const dailyPlanBotWebhook = functions.https.onRequest(async (req, res) =>
   const text = message.text.trim();
 
   try {
-    if (text.startsWith("/start")) {
+    const code = text.match(/^\/start\s+([A-Za-z0-9_-]{16,64})$/)?.[1];
+    const uid = code ? await spendLinkCode(code) : null;
+    const userSnap = uid ? await db.collection("users").doc(uid).get() : null;
+
+    if (userSnap?.exists) {
+      const user = userSnap.data();
+      await db.collection("telegramLinks").doc(chatId).set({
+        chatId,
+        email: user.email || null,
+        userId: uid,
+        name: user.name || null,
+        linkedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
       await sendDailyPlanBotMessage(chatId,
-        "👋 Welcome to <b>YES Daily Plan</b>!\n\n" +
-        "I send you your IELTS study tasks every morning at <b>7:00</b> and check " +
-        "your progress in the evening at <b>20:00</b>.\n\n" +
-        "To connect, send me the <b>email you use to log in</b> on yescenter.uz.");
-    } else if (text.includes("@")) {
-      const email = text.toLowerCase();
-      const userSnap = await db.collection("users").where("email", "==", email).limit(1).get();
-      if (userSnap.empty) {
-        await sendDailyPlanBotMessage(chatId,
-          "❌ I couldn't find a student with that email. " +
-          "Make sure you send exactly the email you log in with.");
-      } else {
-        const userDoc = userSnap.docs[0];
-        await db.collection("telegramLinks").doc(chatId).set({
-          chatId,
-          email,
-          userId: userDoc.id,
-          name: userDoc.data().name || null,
-          linkedAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        await sendDailyPlanBotMessage(chatId,
-          `✅ Connected, ${userDoc.data().name || "student"}! Your Daily Plan is now linked.\n\n` +
-          "☀️ Every morning at <b>7:00</b> I'll send your tasks for the day.\n" +
-          "🌙 At <b>20:00</b> I'll remind you if something isn't finished.\n\n" +
-          "Create or view your plan here: https://yescenter.uz/pages/dashboard/#/plan\n\n" +
-          "Send /stop to turn reminders off.");
-      }
+        `✅ Connected, ${escapeHtml(user.name || "student")}! Your Daily Plan is now linked.\n\n` +
+        "☀️ Every morning at <b>7:00</b> I'll send your tasks for the day.\n" +
+        "🌙 At <b>20:00</b> I'll remind you if something isn't finished.\n\n" +
+        `Create or view your plan here: ${PLAN_PAGE}\n\n` +
+        "Send /stop to turn reminders off.");
+    } else if (code) {
+      await sendDailyPlanBotMessage(chatId,
+        "⌛ This link has expired or was already used.\n\n" +
+        `Open your Daily Plan on the site and press the Telegram button again: ${PLAN_PAGE}`);
     } else if (text.startsWith("/stop")) {
       await db.collection("telegramLinks").doc(chatId).delete();
-      await sendDailyPlanBotMessage(chatId, "🔕 Reminders are off. Send your email again to re-enable them.");
+      await sendDailyPlanBotMessage(chatId, `🔕 Reminders are off. To turn them on again, use the Telegram button in your Daily Plan: ${PLAN_PAGE}`);
     } else {
       await sendDailyPlanBotMessage(chatId,
-        "Please send the email you use to log in on the site (it contains @).");
+        "👋 This is <b>YES Daily Plan</b>: your IELTS tasks every morning at <b>7:00</b> " +
+        "and a check at <b>20:00</b>.\n\n" +
+        "To connect, sign in on the site, open your Daily Plan and press the Telegram button: " +
+        PLAN_PAGE);
     }
   } catch (err) {
     console.error("Webhook handling error:", err);
@@ -1361,12 +1379,12 @@ export const sendEveningNudges = onSchedule(
         const totalMin = pending.reduce((sum, t) => sum + (t.minutes || 0), 0);
         let msg;
         if (pending.length === real.length) {
-          msg = `🌙 ${name ? `${name}, y` : "Y"}ou haven't started today's plan yet!\n\n`;
+          msg = `🌙 ${name ? `${escapeHtml(name)}, y` : "Y"}ou haven't started today's plan yet!\n\n`;
         } else {
-          msg = `🌙 Almost there${name ? `, ${name}` : ""} — <b>${pending.length} task${pending.length > 1 ? "s" : ""} left</b> today:\n\n`;
+          msg = `🌙 Almost there${name ? `, ${escapeHtml(name)}` : ""} — <b>${pending.length} task${pending.length > 1 ? "s" : ""} left</b> today:\n\n`;
         }
         pending.forEach((t, i) => {
-          msg += `${i + 1}. ${t.title}${t.minutes ? ` — ~${t.minutes} min` : ""}\n`;
+          msg += `${i + 1}. ${escapeHtml(t.title)}${t.minutes ? ` — ~${t.minutes} min` : ""}\n`;
         });
         msg += `\n⏱ About ${totalMin} min to finish. Every completed day brings you closer to Band ${plan.targetBand} 💪`;
         msg += `\n\nhttps://yescenter.uz/pages/dashboard/#/plan`;

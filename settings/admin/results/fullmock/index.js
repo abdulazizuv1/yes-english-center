@@ -29,10 +29,14 @@ function hideLoader() {
   loader.classList.add("hidden");
 }
 
+/** Students write parts of these records, so nothing reaches the page unescaped. */
+const esc = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
 function formatTestId(testId) {
   if (!testId) return "Full Mock Test";
   
-  const testNumber = testId.replace(/[^0-9]/g, '');
+  const testNumber = String(testId).replace(/[^0-9]/g, '');
   
   if (testNumber) {
     return `Full Mock ${testNumber}`;
@@ -120,7 +124,7 @@ async function loadResults() {
       const listeningTotal = data.listeningTotal || 40;
       const readingScore = data.readingScore || 0;
       const readingTotal = data.readingTotal || 40;
-      const testId = data.testId || "test-1";
+      const testId = String(data.testId || "test-1");
       const createdAt = data.createdAt;
       
       const testName = formatTestId(testId);
@@ -136,23 +140,23 @@ async function loadResults() {
       row.style.cursor = "pointer";
 
       row.innerHTML = `
-        <td class="email-cell" data-label="Student">${email}</td>
+        <td class="email-cell" data-label="Student">${esc(email)}</td>
         <td data-label="Test">
-          <span class="test-badge">${testName}</span>
+          <span class="test-badge">${esc(testName)}</span>
         </td>
         <td class="score-cell" data-label="Overall Score">
-          <div class="overall-score" style="background: ${overallScoreColor};">${totalScore}/${totalPossible}</div>
-          <div style="font-size: 12px; color: #64748b;">${overallPercentage}%</div>
+          <div class="overall-score" style="background: ${esc(overallScoreColor)};">${esc(totalScore)}/${esc(totalPossible)}</div>
+          <div style="font-size: 12px; color: #64748b;">${esc(overallPercentage)}%</div>
         </td>
         <td data-label="Section Breakdown">
           <div class="score-breakdown">
             <div class="section-score">
               <span class="section-icon">👂</span>
-              <span>Listening: ${listeningScore}/${listeningTotal} (${listeningPercentage}%)</span>
+              <span>Listening: ${esc(listeningScore)}/${esc(listeningTotal)} (${esc(listeningPercentage)}%)</span>
             </div>
             <div class="section-score">
               <span class="section-icon">📖</span>
-              <span>Reading: ${readingScore}/${readingTotal} (${readingPercentage}%)</span>
+              <span>Reading: ${esc(readingScore)}/${esc(readingTotal)} (${esc(readingPercentage)}%)</span>
             </div>
             <div class="section-score">
               <span class="section-icon">📝</span>
@@ -160,7 +164,7 @@ async function loadResults() {
             </div>
           </div>
         </td>
-        <td data-label="Date" style="color: #64748b; font-size: 14px;">${dateFormatted}</td>
+        <td data-label="Date" style="color: #64748b; font-size: 14px;">${esc(dateFormatted)}</td>
         <td data-label="Action">
           <button class="deleteBtn" title="Delete Result">
             🗑️ Delete
@@ -171,7 +175,7 @@ async function loadResults() {
       // Navigate to result page on row click (except delete button)
       row.addEventListener("click", (e) => {
         if (!e.target.closest(".deleteBtn")) {
-          window.location.href = `/pages/mock/full/resultFullMock.html?id=${docSnap.id}`;
+          window.location.href = `/pages/mock/full/resultFullMock.html?id=${encodeURIComponent(docSnap.id)}`;
         }
       });
 
@@ -273,7 +277,7 @@ async function loadResults() {
             <div style="font-size: 48px; margin-bottom: 20px;">⚠️</div>
             <h3>Failed to Load Results</h3>
             <p>There was an error loading the full mock test results.</p>
-            <p style="font-size: 14px; margin-top: 10px;">Error: ${error.message}</p>
+            <p style="font-size: 14px; margin-top: 10px;">Error: ${esc(error.message)}</p>
             <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 20px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer;">
               🔄 Retry
             </button>

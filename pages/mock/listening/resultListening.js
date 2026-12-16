@@ -12,11 +12,12 @@ import { firebaseConfig } from "/config.js";
 import {
   repairListeningIds,
   normalizeListeningSection,
+  esc,
   reviewRows,
   reviewFromStored,
   reviewSummary,
   scoreNotice,
-} from "../engine/index.js?v=3.9";
+} from "../engine/index.js?v=3.10";
 
 
 const app = initializeApp(firebaseConfig);
@@ -240,15 +241,15 @@ async function renderResult(data) {
       answerDiv.innerHTML = `
         <div class="question-number">
           <span class="status-icon">${ICONS[row.status]}</span>
-          <strong>Question ${row.number}</strong>
+          <strong>Question ${esc(row.number)}</strong>
         </div>
         <div class="answer-content">
           ${row.questionText ? `<div class="question-text-review">${row.questionText}</div>` : ""}
           <div class="user-answer">
-            <strong>Your Answer:</strong> ${row.userDisplay || "<em>Not answered</em>"}
+            <strong>Your Answer:</strong> ${esc(row.userDisplay) || "<em>Not answered</em>"}
           </div>
           <div class="correct-answer">
-            <strong>Correct Answer:</strong> ${row.expectedDisplay || "<em>No data</em>"}
+            <strong>Correct Answer:</strong> ${esc(row.expectedDisplay) || "<em>No data</em>"}
           </div>
         </div>
       `;
@@ -286,8 +287,8 @@ async function renderResult(data) {
       answersDiv.innerHTML = `
         <div style="padding: 20px; text-align: center; color: #dc2626; background: #fef2f2; border-radius: 8px; border: 1px solid #fecaca;">
           <h3>❌ Error Loading Results</h3>
-          <p>Unable to load test structure for testId: <strong>${data.testId}</strong></p>
-          <p>Error: ${error.message}</p>
+          <p>Unable to load test structure for testId: <strong>${esc(data.testId)}</strong></p>
+          <p>Error: ${esc(error.message)}</p>
           <p>Please contact support if this issue persists.</p>
         </div>
       `;

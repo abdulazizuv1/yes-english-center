@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { reviewFromStored, reviewSummary, scoreNotice } from "./engine/index.js?v=3.9";
+import { esc, reviewFromStored, reviewSummary, scoreNotice } from "./engine/index.js?v=3.10";
 
 
 const app = initializeApp(firebaseConfig);
@@ -140,14 +140,14 @@ function renderResult(data) {
     answerDiv.innerHTML = `
       <div class="question-number">
         <span class="status-icon">${ICONS[row.status]}</span>
-        <strong>Question ${row.number}</strong>
+        <strong>Question ${esc(row.number)}</strong>
       </div>
       <div class="answer-content">
         <div class="user-answer">
-          <strong>Your Answer:</strong> ${row.userDisplay || "<em>Not answered</em>"}
+          <strong>Your Answer:</strong> ${esc(row.userDisplay) || "<em>Not answered</em>"}
         </div>
         <div class="correct-answer">
-          <strong>Correct Answer:</strong> ${row.expectedDisplay || "<em>No data</em>"}
+          <strong>Correct Answer:</strong> ${esc(row.expectedDisplay) || "<em>No data</em>"}
         </div>
       </div>
     `;

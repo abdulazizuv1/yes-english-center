@@ -17,7 +17,11 @@
 // Every row: { id, number, correct, status, userDisplay, expectedDisplay }
 // status is "correct" | "incorrect" | "unanswered" — what the pages colour.
 // ═══════════════════════════════════════════════════════════════════════
-import { gradeItem, splitAnswerVariants, textAnswerCorrect } from "./grade.js?v=3.9";
+import { gradeItem, splitAnswerVariants, textAnswerCorrect } from "./grade.js?v=3.10";
+
+/** For text that goes into innerHTML: answers are whatever the student typed. */
+export const esc = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const numberOf = (id) => String(id ?? "").replace(/\D/g, "");
 

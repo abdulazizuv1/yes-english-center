@@ -45,10 +45,14 @@ function convertToIELTS(score, total) {
   return "Below 4.0";
 }
 
+/** Students write parts of these records, so nothing reaches the page unescaped. */
+const esc = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
 function formatTestId(testId) {
   if (!testId) return { text: "Unknown", class: "test-unknown" };
   
-  const testNumber = testId.replace(/[^0-9]/g, '');
+  const testNumber = String(testId).replace(/[^0-9]/g, '');
   
   switch (testId.toLowerCase()) {
     case 'test-1':
@@ -138,7 +142,7 @@ async function loadResults() {
       const email = data.name || "Unknown Student";
       const score = data.score || 0;
       const total = data.total || 40;
-      const testId = data.testId || "test-1";
+      const testId = String(data.testId || "test-1");
       const createdAt = data.createdAt;
       const band = convertToIELTS(score, total);
       
@@ -150,15 +154,15 @@ async function loadResults() {
       row.style.cursor = "pointer";
 
       row.innerHTML = `
-        <td class="email-cell" data-label="Student">${email}</td>
+        <td class="email-cell" data-label="Student">${esc(email)}</td>
         <td data-label="Test">
-          <span class="test-badge ${testInfo.class}">${testInfo.text}</span>
+          <span class="test-badge ${esc(testInfo.class)}">${esc(testInfo.text)}</span>
         </td>
         <td class="score-cell" data-label="Score">
-          <div class="band-score" style="background: ${bandColor};">${band}</div>
-          <div class="detailed-score">(${score}/${total})</div>
+          <div class="band-score" style="background: ${esc(bandColor)};">${esc(band)}</div>
+          <div class="detailed-score">(${esc(score)}/${esc(total)})</div>
         </td>
-        <td data-label="Date" style="color: #64748b; font-size: 14px;">${dateFormatted}</td>
+        <td data-label="Date" style="color: #64748b; font-size: 14px;">${esc(dateFormatted)}</td>
         <td data-label="Action">
           <button class="deleteBtn" title="Delete Result">
             🗑️ Delete
@@ -169,7 +173,7 @@ async function loadResults() {
       // Navigate to result page on row click (except delete button)
       row.addEventListener("click", (e) => {
         if (!e.target.closest(".deleteBtn")) {
-          window.location.href = `/pages/mock/listening/resultListening.html?id=${docSnap.id}`;
+          window.location.href = `/pages/mock/listening/resultListening.html?id=${encodeURIComponent(docSnap.id)}`;
         }
       });
 
@@ -266,7 +270,7 @@ async function loadResults() {
             <div style="font-size: 48px; margin-bottom: 20px;">⚠️</div>
             <h3>Failed to Load Results</h3>
             <p>There was an error loading the listening test results.</p>
-            <p style="font-size: 14px; margin-top: 10px;">Error: ${error.message}</p>
+            <p style="font-size: 14px; margin-top: 10px;">Error: ${esc(error.message)}</p>
             <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 20px; background: #dc2626; color: white; border: none; border-radius: 8px; cursor: pointer;">
               🔄 Retry
             </button>

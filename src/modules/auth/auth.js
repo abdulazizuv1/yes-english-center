@@ -20,6 +20,7 @@ import {
   collection,
   query,
   where,
+  limit,
   getDocs,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -56,7 +57,7 @@ export function getCurrentUser() {
 export async function getEmailFromUsername(username) {
   try {
     const usersRef = collection(db, "users");
-    const q = query(usersRef, where("username", "==", username));
+    const q = query(usersRef, where("username", "==", username), limit(1));
     const querySnapshot = await getDocs(q);
     
     if (querySnapshot.empty) {

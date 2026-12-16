@@ -22,15 +22,29 @@ service cloud.firestore {
       );
     }
 
+    // A new result: the student's own, under the address they signed in with,
+    // and with plain short text where staff pages print it.
+    function isOwnNewResult() {
+      let d = request.resource.data;
+      let own = [request.auth.token.email, 'unknown', 'Unknown'];
+      return d.userId == request.auth.uid
+        && d.get('name', 'unknown') in own
+        && d.get('email', 'unknown') in own
+        && d.get('testId', '') is string && d.get('testId', '').size() <= 200;
+    }
+
     // ─── Users ───
-    // Any signed-in user may read (username-uniqueness checks query this
-    // collection). Self-updates may never touch the role field — role
-    // changes and account create/delete go through admin Cloud Functions.
+    // Students read their own profile; staff read all. The username check
+    // (is this name taken?) asks for a single document, so a list is open
+    // to students only with limit(1). Self-updates may never touch the role
+    // or email — those and account create/delete go through admin Cloud
+    // Functions.
     match /users/{userId} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null && (request.auth.uid == userId || isStaff());
+      allow list: if request.auth != null && (request.query.limit <= 1 || isStaff());
       allow update: if isAdmin() || (
         request.auth != null && request.auth.uid == userId &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email'])
       );
       allow create, delete: if isAdmin();
     }
@@ -77,22 +91,22 @@ service cloud.firestore {
 
     // ─── Test results: students create their own, read their own; staff read all ───
     match /resultsReading/{docId} {
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }
     match /resultsListening/{docId} {
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }
     match /resultsWriting/{docId} {
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }
     match /resultFullmock/{docId} {
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }

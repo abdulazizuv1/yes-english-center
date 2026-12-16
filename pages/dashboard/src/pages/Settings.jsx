@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useAllResults, useSkillResults, useAIFeedbackResults, convertToIELTS, getTypeIcon, formatType, getScoreDisplay, getResultUrl, getBandClass, aiOverallBand } from '../hooks/useResults';
-import { doc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, storage } from '../firebase';
@@ -274,7 +274,7 @@ function PersonalTab() {
         if (!username.trim()) return showMsg('Please enter a username', 'error');
         setSaving('username');
         try {
-            const q = query(collection(db, 'users'), where('username', '==', username.trim()));
+            const q = query(collection(db, 'users'), where('username', '==', username.trim()), limit(1));
             const snap = await getDocs(q);
             if (!snap.empty && snap.docs[0].id !== user.uid) {
                 showMsg('Username already taken', 'error');

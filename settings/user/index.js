@@ -21,6 +21,7 @@ import {
   query,
   where,
   or,
+  limit,
   getDocs,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import {
@@ -705,7 +706,7 @@ async function updateUsername() {
     
     // Check if username is already taken
     const usersRef = collection(db, "users");
-    const q = query(usersRef, where("username", "==", newUsername));
+    const q = query(usersRef, where("username", "==", newUsername), limit(1));
     const querySnapshot = await getDocs(q);
     
     if (!querySnapshot.empty) {
