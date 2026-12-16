@@ -20,12 +20,14 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 import { firebaseConfig } from "/config.js";
+import { startAiWait } from "./aiWait.js?v=3.9";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const rtdb = getDatabase(app);
 
 const FEEDBACK_URL = "https://us-central1-yes-english-center.cloudfunctions.net/generateAIFeedback";
+const AI_WEEKLY_LIMIT = 5; // the server decides (WRITING_WEEKLY_LIMIT in functions/index.js); this is for the text
 
 let currentUser = null;
 let currentData = null;
@@ -337,17 +339,17 @@ async function initAiCheck() {
   try {
     const snapshot = await get(usageRef);
     const count = snapshot.exists() ? snapshot.val() : 0;
-    const remaining = Math.max(0, 3 - count);
+    const remaining = Math.max(0, AI_WEEKLY_LIMIT - count);
     if (remaining === 0) {
-      statusEl.textContent = "Weekly limit reached (3/3). Try again next week.";
+      statusEl.textContent = `Weekly limit reached (${AI_WEEKLY_LIMIT}/${AI_WEEKLY_LIMIT}). Try again next week.`;
       statusEl.className = "ai-usage-status limit-reached";
       btn.disabled = true;
     } else {
-      statusEl.textContent = `AI feedback remaining this week: ${remaining}/3`;
+      statusEl.textContent = `AI feedback remaining this week: ${remaining}/${AI_WEEKLY_LIMIT}`;
     }
   } catch (err) {
     console.error("Error reading AI usage:", err);
-    statusEl.textContent = "AI feedback remaining this week: 3/3";
+    statusEl.textContent = `Up to ${AI_WEEKLY_LIMIT} AI checks per week`;
   }
 
   btn.addEventListener("click", handleAiCheck);
@@ -358,9 +360,11 @@ async function handleAiCheck() {
   const btn = document.getElementById("aiCheckBtn");
   const statusEl = document.getElementById("aiUsageStatus");
 
+  const actions = btn.closest(".ai-check-actions");
+
   btn.disabled = true;
-  btn.textContent = "⏳ Analyzing…";
-  statusEl.textContent = "Sending to AI examiner...";
+  actions.hidden = true;
+  const wait = startAiWait(document.getElementById("aiWait"));
 
   try {
     const idToken = await currentUser.getIdToken();
@@ -377,7 +381,9 @@ async function handleAiCheck() {
     const result = await response.json();
 
     if (result.error === "limit_reached") {
-      statusEl.textContent = "Weekly limit reached (3/week). Try again next week.";
+      wait.stop();
+      actions.hidden = false;
+      statusEl.textContent = `Weekly limit reached (${AI_WEEKLY_LIMIT}/week). Try again next week.`;
       statusEl.className = "ai-usage-status limit-reached";
       btn.disabled = true;
       return;
@@ -389,12 +395,17 @@ async function handleAiCheck() {
 
     window.yesTrack?.("ai_feedback_request", { test_type: "writing" });
     showFeedbackButton();
-    window.location.href = `/pages/ai-feedback/?id=${currentResultId}`;
+    wait.finish();
+    setTimeout(() => {
+      window.location.href = `/pages/ai-feedback/?id=${currentResultId}`;
+    }, 900);
   } catch (err) {
     console.error("AI check error:", err);
-    statusEl.textContent = "Error occurred. Please try again.";
+    wait.stop();
+    actions.hidden = false;
+    statusEl.textContent = "The check did not finish. Please try again in a minute.";
     btn.disabled = false;
-    btn.textContent = "✨ AI Feedback (IELTS)";
+    checkExistingFeedback(); // a lost connection can hide feedback that was saved
   }
 }
 

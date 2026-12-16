@@ -549,6 +549,129 @@ body {
     color: #dc2626;
 }
 
+.ai-check-actions[hidden],
+.ai-wait[hidden] {
+    display: none;
+}
+
+/* While the AI examiner reads (aiWait.js) */
+.ai-wait-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.ai-wait-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #1a202c;
+}
+
+.ai-wait-clock {
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #64748b;
+}
+
+.ai-wait-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: #ede9fe;
+    overflow: hidden;
+}
+
+.ai-wait-bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #4f46e5, #7c3aed);
+    transition: width 1s linear;
+}
+
+.ai-wait-steps {
+    list-style: none;
+    display: grid;
+    gap: 12px;
+    margin: 22px 0 18px;
+}
+
+.ai-wait-steps li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    color: #64748b;
+    transition: color 0.3s ease;
+}
+
+.ai-wait-steps i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 2px solid #cbd5e1;
+    border-radius: 50%;
+}
+
+.ai-wait-steps li.is-now {
+    font-weight: 700;
+    color: #1a202c;
+}
+
+.ai-wait-steps li.is-now i {
+    border-color: #ddd6fe;
+    border-top-color: #7c3aed;
+    animation: aiWaitSpin 0.9s linear infinite;
+}
+
+.ai-wait-steps li.is-done {
+    color: #334155;
+}
+
+.ai-wait-steps li.is-done i {
+    border-color: #059669;
+    background: #059669;
+}
+
+.ai-wait-steps li.is-done i::after {
+    content: "";
+    width: 10px;
+    height: 6px;
+    margin-top: -3px;
+    border-left: 2.5px solid #fff;
+    border-bottom: 2.5px solid #fff;
+    transform: rotate(-45deg);
+}
+
+.ai-wait-note {
+    font-size: 14px;
+    color: #64748b;
+}
+
+.ai-wait-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@keyframes aiWaitSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-wait-steps li.is-now i { animation-duration: 3s; }
+    .ai-wait-bar span { transition: none; }
+}
+
 /* Tips Card */
 .tips-card {
     background: rgba(255, 255, 255, 0.95);

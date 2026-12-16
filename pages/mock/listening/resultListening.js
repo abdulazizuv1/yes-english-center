@@ -16,7 +16,7 @@ import {
   reviewFromStored,
   reviewSummary,
   scoreNotice,
-} from "../engine/index.js?v=3.8";
+} from "../engine/index.js?v=3.9";
 
 
 const app = initializeApp(firebaseConfig);

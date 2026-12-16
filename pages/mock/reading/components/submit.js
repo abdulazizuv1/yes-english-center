@@ -5,14 +5,14 @@
 // connection returns, even after a refresh. Each sitting has one fixed
 // result id, so sending twice can never create two results, and a
 // second send after a silent success is recognised as already done.
-import { readingState } from "./state.js?v=3.8";
-import { saveSession, clearSession } from "./session.js?v=3.8";
-import { gradeItems } from "../../engine/index.js?v=3.8";
-import { answeredMap } from "./questions.js?v=3.8";
+import { readingState } from "./state.js?v=3.9";
+import { saveSession, clearSession } from "./session.js?v=3.9";
+import { gradeItems } from "../../engine/index.js?v=3.9";
+import { answeredMap } from "./questions.js?v=3.9";
 
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.8";
+} from "../../engine/account.js?v=3.9";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;

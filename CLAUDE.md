@@ -65,7 +65,7 @@ The main app uses a module orchestrator pattern. Each module has a single respon
 ### Cloud Functions (`functions/index.js`)
 HTTP functions; all except `submitContactForm` require a Firebase ID token:
 - `createUser` / `deleteUser` — admin-only user management
-- `generateAIFeedback` — Claude API grading of IELTS writing; 2 requests/week per user (RTDB counter), results cached in `aiWritingFeedback`. `WRITING_MODEL` (Opus 5.5, effort `high`) judges only the four criteria; task and overall bands are counted in `functions/writingBands.js` (task average rounded down to a half band), and the feedback page and dashboard re-count them the same way for older records
+- `generateAIFeedback` — Claude API grading of IELTS writing; 5 requests/week per user (RTDB counter, `WRITING_WEEKLY_LIMIT`), results cached in `aiWritingFeedback`. `WRITING_MODEL` (Opus 5.5, effort `high`) judges only the four criteria; task and overall bands are counted in `functions/writingBands.js` (task average rounded down to a half band), and the feedback page and dashboard re-count them the same way for older records
 - `analyzeReadingAnalysis` — Claude API check of reading-analysis worksheets; 5/week per user
 - `sendTestNotification` — Telegram notifications for test/feedback submissions (types: `writing`, `fullmock`, `feedback`)
 - `submitContactForm` — public endpoint for the landing-page contact form

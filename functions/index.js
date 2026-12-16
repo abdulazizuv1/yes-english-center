@@ -130,6 +130,7 @@ export const deleteUser = functions.https.onRequest((req, res) => {
 
 const CLAUDE_MODEL = "claude-sonnet-4-6";         // reading analysis
 const WRITING_MODEL = "claude-opus-5-5";          // writing feedback
+const WRITING_WEEKLY_LIMIT = 5;                   // AI checks per student; shown in pages/mock/writing/resultWriting.js
 const WRITING_FALLBACK_MODEL = "claude-sonnet-4-6"; // if the first one declines an essay
 
 const SYSTEM_PROMPT = `You are a strict IELTS Writing examiner. Grade honestly using official band descriptors. Never inflate scores.
@@ -436,7 +437,7 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
     try {
       await usageRef.transaction((current) => {
         const count = current || 0;
-        if (count >= 2) {
+        if (count >= WRITING_WEEKLY_LIMIT) {
           limitReached = true;
           return; // undefined = abort transaction, no write
         }
@@ -448,7 +449,7 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
     }
 
     if (limitReached) {
-      return res.status(429).json({ error: "limit_reached", used: 2, max: 2 });
+      return res.status(429).json({ error: "limit_reached", used: WRITING_WEEKLY_LIMIT, max: WRITING_WEEKLY_LIMIT });
     }
 
     // Fetch the writing submission from Firestore
