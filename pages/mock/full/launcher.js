@@ -6,7 +6,7 @@
 // as those tests do (see flow.js).
 import {
   STAGES, readSitting, newSitting, writeSitting, currentStage, loadFullmockTest, stageUrl,
-} from "./flow.js?v=3.10";
+} from "./flow.js?v=3.11";
 
 const NAMES = { listening: "Listening", reading: "Reading", writing: "Writing" };
 

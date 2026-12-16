@@ -1,0 +1,36 @@
+/* ─── activity calendar ─── */
+.month-nav { display: flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.month-nav span { min-width: 124px; text-align: center; }
+.month-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-secondary);
+}
+.month-nav button:hover:not(:disabled) { background: #eef3fb; color: var(--primary); }
+.month-nav button:disabled { opacity: 0.3; cursor: default; }
+
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-head { text-align: center; font-size: 12px; font-weight: 500; color: #64748b; padding-bottom: 4px; }
+.cal-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: #f3f6fa;
+  color: #64748b;
+}
+.cal-day.step-1 { background: #cfe0fb; color: #0e3a86; }
+.cal-day.step-2 { background: #9dc0f7; color: #0a2c68; }
+.cal-day.step-3 { background: #2f74ea; color: #fff; }
+.cal-day.step-4 { background: #0e4bb8; color: #fff; }
+.cal-day.today { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary); }

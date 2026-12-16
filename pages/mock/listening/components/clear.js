@@ -6,9 +6,9 @@
 // In the mock only staff see it, to check a test again, and the recording
 // is left alone. Either way the page asks first, in its own dialog that
 // says exactly what will go, because nothing cleared can be brought back.
-import { listeningState } from "./state.js?v=3.10";
-import { saveSession } from "./session.js?v=3.10";
-import { answeredMap } from "./questions.js?v=3.10";
+import { listeningState } from "./state.js?v=3.11";
+import { saveSession } from "./session.js?v=3.11";
+import { answeredMap } from "./questions.js?v=3.11";
 
 const TOAST_MS = 2600;
 

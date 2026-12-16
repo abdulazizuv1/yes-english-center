@@ -28,22 +28,7 @@
 .skeleton-image { height: 180px; border-radius: 12px; }
 
 /* ─── Home Skeleton ─── */
-.skeleton-home { display: flex; flex-direction: column; gap: 24px; padding-bottom: 24px; }
-
-.skeleton-header-top { display: flex; flex-direction: column; margin-bottom: 8px; }
-
-.skeleton-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-}
-
-.redesign-skeleton {
-    padding: 20px;
-    border-radius: 16px;
-    display: flex;
-    flex-direction: column;
-}
+.skeleton-home { display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
 
 .skeleton-bottom-grid {
     display: grid;
@@ -51,14 +36,8 @@
     gap: 24px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1100px) {
     .skeleton-bottom-grid { grid-template-columns: 1fr; }
-}
-@media (max-width: 768px) {
-    .skeleton-stats-grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 480px) {
-    .skeleton-stats-grid { grid-template-columns: 1fr; }
 }
 
 /* ─── Test List Skeleton ─── */

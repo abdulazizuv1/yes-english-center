@@ -129,6 +129,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ─── Who is practising right now: each student renews their own small
+    //     record every minute, staff read them (admin Statistics page) ───
+    match /presence/{userId} {
+      allow read: if isStaff();
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['place', 'type', 'testId', 'mode', 'part', 'startedAt', 'at'])
+        && request.resource.data.at == request.time
+        && request.resource.data.place in ['dashboard', 'test']
+        && request.resource.data.get('type', '') in ['', 'listening', 'reading', 'writing']
+        && request.resource.data.get('mode', '') in ['', 'mock', 'analyse', 'fullmock']
+        && request.resource.data.get('testId', '') is string
+        && request.resource.data.get('testId', '').size() <= 200
+        && request.resource.data.get('part', 1) is int
+        && (request.resource.data.get('startedAt', null) == null || request.resource.data.startedAt is int);
+      allow delete: if isAdmin();
+    }
+
     // ─── AI feedback: written server-side by Cloud Functions (admin SDK) ───
     match /aiFeedback/{docId} {
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;

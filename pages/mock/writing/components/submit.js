@@ -9,16 +9,16 @@
 //
 // Inside the full mock this is the last part: what waits to be sent is the
 // whole sitting's result (all three parts), kept in the full mock's sitting.
-import { writingState } from "./state.js?v=3.10";
-import { saveSession, clearSession } from "./session.js?v=3.10";
-import { countWords, PARTS } from "./render.js?v=3.10";
+import { writingState } from "./state.js?v=3.11";
+import { saveSession, clearSession, TEST_DURATION_MS } from "./session.js?v=3.11";
+import { countWords, PARTS } from "./render.js?v=3.11";
 import {
   completeStage, readSitting, writeSitting, clearSitting, forgetTest,
   buildFullmockPayload, fullmockNotification, resultUrl as fullmockResultUrl,
-} from "../../full/flow.js?v=3.10";
+} from "../../full/flow.js?v=3.11";
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn, saveTextFile,
-} from "../../engine/account.js?v=3.10";
+} from "../../engine/account.js?v=3.11";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -55,6 +55,9 @@ export function buildPayload() {
     task2Content: s.answers[1],
     task2WordCount: w2,
     totalWordCount: w1 + w2,
+    timeSpent: s.deadline
+      ? Math.round((TEST_DURATION_MS - Math.max(0, s.deadline - Date.now())) / 1000)
+      : 0,
   };
 }
 

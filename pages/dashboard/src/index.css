@@ -95,6 +95,16 @@ button { cursor: pointer; font-family: inherit; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+.spinner-sm {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--card-border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
 .loading-container {
   display: flex;
   flex-direction: column;

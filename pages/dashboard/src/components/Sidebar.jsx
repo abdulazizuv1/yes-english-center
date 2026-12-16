@@ -2,13 +2,14 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
     Home, Headphones, BookOpen, PenTool, FileText,
-    Settings, Shield, LogOut, X, MessageSquare, CalendarCheck, Layers
+    Settings, Shield, LogOut, X, MessageSquare, CalendarCheck, Layers, TrendingUp, BarChart3
 } from 'lucide-react';
 import './Sidebar.css';
 import logo from '../assets/logo.webp';
 
 const NAV_ITEMS = [
     { to: '/', icon: Home, label: 'Home' },
+    { to: '/progress', icon: TrendingUp, label: 'My Progress' },
     { to: '/plan', icon: CalendarCheck, label: 'Daily Plan' },
     { to: '/listening', icon: Headphones, label: 'Listening' },
     { to: '/reading', icon: BookOpen, label: 'Reading' },
@@ -78,7 +79,19 @@ export default function Sidebar({ isOpen, onClose }) {
 
                     {isAdmin && (
                         <NavLink
+                            to="/admin/stats"
+                            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                            onClick={onClose}
+                        >
+                            <BarChart3 size={20} />
+                            <span>Statistics</span>
+                        </NavLink>
+                    )}
+
+                    {isAdmin && (
+                        <NavLink
                             to="/admin"
+                            end
                             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                             onClick={onClose}
                         >

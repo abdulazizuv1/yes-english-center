@@ -1,28 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { useAdminResults, useAdminResultsSearch, ADMIN_PAGE_SIZE, getResultUrl, convertToIELTS, getBandClass, formatType, aiOverallBand } from '../hooks/useResults';
-import { ClipboardList, Headphones, BookOpen, PenTool, FileText, Bot, ArrowLeft, Search, ArrowRight, ChevronDown } from 'lucide-react';
+import { useAdminResults, useAdminResultsSearch, ADMIN_PAGE_SIZE, getResultUrl, describeScore, getBandClass, formatType, aiOverallBand } from '../hooks/useResults';
+import { Search, ArrowRight, ChevronDown } from 'lucide-react';
+import { isPractice } from '../hooks/progress';
+import './Home.css';
+import '../components/StudentProgress.css';
 import './UsersTestResults.css';
 
-const TEST_TYPES = [
-    { type: 'listening', icon: Headphones, color: '#8b5cf6', desc: 'All student listening results' },
-    { type: 'reading', icon: BookOpen, color: '#3b82f6', desc: 'All student reading results' },
-    { type: 'writing', icon: PenTool, color: '#10b981', desc: 'All student writing results' },
-    { type: 'fullmock', icon: FileText, color: '#f59e0b', desc: 'All student full mock results' },
-    { type: 'aifeedback', icon: Bot, color: '#7c3aed', desc: 'All student AI writing feedback' },
-];
+const TEST_TYPES = ['listening', 'reading', 'writing', 'fullmock', 'aifeedback'];
 
 function formatTypeAdmin(type) {
     if (type === 'aifeedback') return 'AI Feedback';
     return formatType(type);
-}
-
-const AVATAR_COLORS = ['#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
-
-function getAvatarColor(name) {
-    const idx = (name || '').charCodeAt(0) % AVATAR_COLORS.length;
-    return AVATAR_COLORS[idx];
 }
 
 function formatDate(result) {
@@ -32,15 +22,11 @@ function formatDate(result) {
 }
 
 function getScoreBadge(result) {
-    if (result.type === 'fullmock') {
-        const band = result.overallBand || 'N/A';
-        return { text: `Band ${band}`, cls: getBandClass(band) };
-    }
-    if (result.type === 'writing') {
-        return { text: `${result.totalWordCount || 0} words`, cls: 'band-writing' };
-    }
-    const band = convertToIELTS(result.score || 0, result.total || 40, result.type);
-    return { text: `${result.score || 0}/${result.total || 40} • Band ${band}`, cls: getBandClass(band) };
+    const { band, detail, label, partial } = describeScore(result);
+    if (result.type === 'writing') return { text: detail, cls: 'band-writing' };
+    if (band === null) return { text: [detail, partial].filter(Boolean).join(', ') || 'No score', cls: 'band-none' };
+    // a full mock's writing is not marked, so its band covers two parts of three
+    return { text: result.type === 'fullmock' ? `L+R ${label}` : `${detail} • Band ${label}`, cls: getBandClass(band) };
 }
 
 /* Waits until typing pauses, so search does not read Firestore on every key. */
@@ -55,43 +41,39 @@ function useDebounced(value, ms) {
 
 function ResultRow({ type, r }) {
     const studentName = r.name || r.email || 'Unknown';
-    const avatar = (
-        <div className="utr-result-avatar" style={{ background: getAvatarColor(studentName) }}>
-            {studentName[0].toUpperCase()}
-        </div>
-    );
+    // the name opens the student's page, the rest of the row the result itself
     const info = (
-        <div className="utr-result-info">
-            <span className="utr-result-name">{studentName}</span>
+        <span className="utr-result-info">
+            {r.userId
+                ? <Link className="utr-result-name" to={`/admin/students/${r.userId}`}>{studentName}</Link>
+                : <span className="utr-result-name">{studentName}</span>}
             {r.email && r.name && r.email !== r.name && <span className="utr-result-email">{r.email}</span>}
-        </div>
+        </span>
     );
 
     if (type === 'aifeedback') {
         const overall = aiOverallBand(r.feedback) ?? '—';
         const badgeCls = overall !== '—' ? getBandClass(overall) : 'band-writing';
         return (
-            <a href={`/pages/ai-feedback/?id=${r.submissionId}`} className="utr-result-item glass-card">
-                {avatar}
+            <li className="utr-result-item">
                 {info}
-                <span className="utr-result-test">AI Writing Feedback</span>
+                <a className="utr-result-test" href={`/pages/ai-feedback/?id=${r.submissionId}`}>AI Writing Feedback</a>
                 <span className={`utr-result-score ${badgeCls}`}>Band {overall}</span>
                 <span className="utr-result-date">{formatDate(r)}</span>
-                <ArrowRight size={16} className="utr-result-arrow" />
-            </a>
+                <ArrowRight size={16} className="utr-result-arrow" aria-hidden="true" />
+            </li>
         );
     }
 
     const badge = getScoreBadge(r);
     return (
-        <a href={getResultUrl(type, r.id)} className="utr-result-item glass-card">
-            {avatar}
+        <li className="utr-result-item">
             {info}
-            <span className="utr-result-test">{r.displayTitle || formatType(type)}</span>
+            <a className="utr-result-test" href={getResultUrl(type, r.id)}>{r.displayTitle || formatType(type)}{isPractice(r) && <span className="utr-practice">Practice</span>}</a>
             <span className={`utr-result-score ${badge.cls}`}>{badge.text}</span>
             <span className="utr-result-date">{formatDate(r)}</span>
-            <ArrowRight size={16} className="utr-result-arrow" />
-        </a>
+            <ArrowRight size={16} className="utr-result-arrow" aria-hidden="true" />
+        </li>
     );
 }
 
@@ -141,7 +123,9 @@ function ResultsList({ type }) {
                 <div className="search-box">
                     <Search size={18} />
                     <input
-                        placeholder="Search by name or email..."
+                        type="search"
+                        aria-label="Find a student"
+                        placeholder="Student's name or email"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                     />
@@ -155,15 +139,14 @@ function ResultsList({ type }) {
                     {searching || search.trim() ? 'Searching...' : 'Loading results...'}
                 </div>
             ) : rows.length === 0 ? (
-                <div className="utr-empty glass-card">
-                    <span className="utr-empty-icon">{failed ? '⚠️' : '📭'}</span>
+                <div className="utr-empty">
                     <p>{failed ? 'Could not load the results. Check the connection and try again.' : emptyText}</p>
                 </div>
             ) : (
                 <>
-                    <div className="utr-results-list">
+                    <ul className="utr-results-list">
                         {rows.map(r => <ResultRow key={r.id} type={type} r={r} />)}
-                    </div>
+                    </ul>
                     {failed && <p className="utr-more-error">Could not load more results. Try again.</p>}
                     {hasMore && (
                         <button
@@ -185,47 +168,24 @@ function ResultsList({ type }) {
 
 export default function UsersTestResults() {
     const { isAdmin } = useAuth();
-    const [selectedType, setSelectedType] = useState(null);
+    const [type, setType] = useState('listening');
 
     if (!isAdmin) return <Navigate to="/" replace />;
 
     return (
-        <div className="utr-page page-enter">
-            <div className="utr-header">
-                <ClipboardList size={28} className="utr-icon" />
-                <div>
-                    <h2>Users Test Results</h2>
-                    <p>{selectedType ? `All ${formatTypeAdmin(selectedType)} results` : 'View all student test results'}</p>
-                </div>
+        <div className="home">
+            <div className="pg-head">
+                <h1 className="pg-title">Test results</h1>
+                <Link className="card-link" to="/admin/stats">Statistics</Link>
             </div>
-
-            {!selectedType ? (
-                <>
-                    <h3 className="utr-section-title">📋 Select Test Type</h3>
-                    <div className="utr-type-grid">
-                        {TEST_TYPES.map(({ type, icon: Icon, color, desc }) => (
-                            <div
-                                key={type}
-                                className="utr-type-card glass-card"
-                                onClick={() => setSelectedType(type)}
-                            >
-                                <div className="utr-type-card-icon" style={{ background: color }}>
-                                    <Icon size={24} color="#fff" />
-                                </div>
-                                <h4>{formatTypeAdmin(type)}</h4>
-                                <p>{desc}</p>
-                            </div>
-                        ))}
-                    </div>
-                </>
-            ) : (
-                <>
-                    <button className="utr-back-btn" onClick={() => setSelectedType(null)}>
-                        <ArrowLeft size={16} /> Back to test types
-                    </button>
-                    <ResultsList key={selectedType} type={selectedType} />
-                </>
-            )}
+            <div className="pg-tabs" role="group" aria-label="Type of test">
+                {TEST_TYPES.map((t) => (
+                    <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>{formatTypeAdmin(t)}</button>
+                ))}
+            </div>
+            <section className="home-card">
+                <ResultsList key={type} type={type} />
+            </section>
         </div>
     );
 }

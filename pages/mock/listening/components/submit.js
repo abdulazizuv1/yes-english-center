@@ -6,15 +6,15 @@
 // result id, so sending twice can never create two results (the old page
 // added a new result on every attempt to send), and a second send after a
 // silent success is recognised as already done.
-import { listeningState } from "./state.js?v=3.10";
-import { saveSession, clearSession } from "./session.js?v=3.10";
-import { gradeItems } from "../../engine/index.js?v=3.10";
-import { answeredMap } from "./questions.js?v=3.10";
-import { forgetAll } from "./audioStore.js?v=3.10";
+import { listeningState } from "./state.js?v=3.11";
+import { saveSession, clearSession } from "./session.js?v=3.11";
+import { gradeItems } from "../../engine/index.js?v=3.11";
+import { answeredMap } from "./questions.js?v=3.11";
+import { forgetAll } from "./audioStore.js?v=3.11";
 
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.10";
+} from "../../engine/account.js?v=3.11";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -27,6 +27,13 @@ function withTimeout(promise, ms) {
       setTimeout(() => reject(Object.assign(new Error("timed out"), { code: "timeout" })), ms)
     ),
   ]);
+}
+
+/** Seconds on the test: since the recording began, or analyse mode's stopwatch. */
+function secondsSpent() {
+  const s = listeningState.session;
+  const ms = listeningState.mode === "analyse" ? s.elapsed : s.anchor != null ? Date.now() - s.anchor : 0;
+  return Math.max(0, Math.round((ms || 0) / 1000));
 }
 
 /**
@@ -50,6 +57,7 @@ export function buildPayload() {
     score: graded.correct,
     total: graded.total,
     percentage: graded.total ? Math.round((graded.correct / graded.total) * 100) : 0,
+    timeSpent: secondsSpent(),
     answers,
     correctAnswers,
     completedAt: new Date().toISOString(),

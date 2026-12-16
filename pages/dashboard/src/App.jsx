@@ -9,6 +9,9 @@ import './App.css';
 
 // Route-level code splitting: only Home loads eagerly
 const TestSection = lazy(() => import('./pages/TestSection'));
+const Progress = lazy(() => import('./pages/Progress'));
+const AdminStats = lazy(() => import('./pages/AdminStats'));
+const StudentPage = lazy(() => import('./pages/StudentPage'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AdminSettings = lazy(() => import('./pages/AdminSettings'));
 const ManageUsers = lazy(() => import('./pages/ManageUsers'));
@@ -29,10 +32,15 @@ export default function App() {
                     <Routes>
                         <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
                             <Route index element={<Home />} />
+                            <Route path="progress" element={<Progress />} />
+                            <Route path="progress/:view" element={<Progress />} />
                             <Route path="plan" element={<DailyPlan />} />
                             <Route path="settings" element={<Settings />} />
                             <Route path="feedback" element={<Feedback />} />
                             <Route path="admin" element={<AdminSettings />} />
+                            <Route path="admin/stats" element={<AdminStats />} />
+                            <Route path="admin/students/:uid" element={<StudentPage />} />
+                            <Route path="admin/students/:uid/:view" element={<StudentPage />} />
                             <Route path="admin/users" element={<ManageUsers />} />
                             <Route path="admin/tests/:type" element={<ManageTests />} />
                             <Route path="admin/results" element={<UsersTestResults />} />

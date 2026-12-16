@@ -1,6 +1,6 @@
 import { useAuth } from '../context/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { Shield, BookOpen, Headphones, PenTool, Users, Database, Layers, ExternalLink, Plus, Edit3, ClipboardList } from 'lucide-react';
+import { Shield, BookOpen, Headphones, PenTool, Users, Database, Layers, ExternalLink, Plus, Edit3, ClipboardList, BarChart3 } from 'lucide-react';
 import './AdminSettings.css';
 
 const TEST_SECTIONS = [
@@ -78,6 +78,14 @@ export default function AdminSettings() {
             <section className="admin-section">
                 <h3 className="admin-section-title">⚙️ System Management</h3>
                 <div className="management-list">
+                    <Link to="/admin/stats" className="management-item glass-card">
+                        <div className="management-icon"><BarChart3 size={22} /></div>
+                        <div className="management-info">
+                            <span className="management-label">Statistics</span>
+                            <span className="management-desc">Who is online, average bands, hardest question types, each student's progress</span>
+                        </div>
+                        <ExternalLink size={16} className="management-arrow" />
+                    </Link>
                     <Link to="/admin/users" className="management-item glass-card">
                         <div className="management-icon"><Users size={22} /></div>
                         <div className="management-info">

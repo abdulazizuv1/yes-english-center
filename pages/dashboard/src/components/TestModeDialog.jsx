@@ -6,47 +6,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getTestUrl } from '../hooks/useResults';
+import { sittingNote } from '../hooks/sittings';
 import './TestModeDialog.css';
-
-/* ───────────── a sitting already in progress on this computer ───────────── */
-
-// The reading and listening tests keep a sitting in progress in this
-// browser (pages/mock/{reading,listening}/components/session.js, one key per
-// mode). It is only read here, to say "in progress" on the matching card.
-const GAP_MS = 1000;            // listening: silence between recording files (audio.js)
-const CHECK_MS = 2 * 60 * 1000; // listening: checking time after the recording
-
-function readSitting(type, uid, testId, mode) {
-    try {
-        const key = `ielts-${type}:v2:${uid}:${testId}${mode === 'analyse' ? ':analyse' : ''}`;
-        return JSON.parse(localStorage.getItem(key) || 'null');
-    } catch {
-        return null;
-    }
-}
-
-/** ms left in a mock sitting, or null when that cannot be told */
-function mockTimeLeft(type, s) {
-    if (type === 'reading') return s.pausedAt ? null : (s.deadline || 0) - Date.now();
-    const d = s.durations || [];
-    if (s.anchor == null || !d.length || d.some((x) => !(x > 0))) return null;
-    const total = d.reduce((sum, x) => sum + x * 1000, 0) + (d.length - 1) * GAP_MS + CHECK_MS;
-    return total - (Date.now() - s.anchor);
-}
-
-function sittingNote(type, uid, testId, mode) {
-    if (!uid || !testId) return null;
-    const s = readSitting(type, uid, testId, mode);
-    if (!s || !s.startedAt) return null;
-    if (s.finished) return 'Answers waiting to be sent';
-    if (mode === 'analyse') {
-        const mins = Math.floor((s.elapsed || 0) / 60000);
-        return mins > 0 ? `In progress · ${mins} min spent` : 'In progress';
-    }
-    const left = mockTimeLeft(type, s);
-    if (left === null) return 'In progress';
-    return left > 0 ? `In progress · ${Math.ceil(left / 60000)} min left` : 'Time is up';
-}
 
 /* ───────────── what each mode means, per test type ───────────── */
 
@@ -113,7 +74,7 @@ const MODES = {
 /**
  * Asks how to take a reading or listening test: the mock (real exam
  * conditions) or analyse mode (practice, no time limit). Both save the
- * same result.
+ * result; only the mock counts towards the student's level.
  *
  * type    — 'reading' | 'listening'
  * test    — { id, title }
@@ -201,7 +162,7 @@ export default function TestModeDialog({ type, test, onClose, newTab = false }) 
 
                 <p className="rmode-note">
                     <Info size={15} aria-hidden="true" />
-                    Both modes save your result the same way: your score, band and every answer.
+                    Both modes save your score and every answer. Only the mock test counts towards your level.
                 </p>
             </div>
         </div>,

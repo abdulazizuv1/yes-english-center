@@ -1,25 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { collection, query, where, getDocs, getCountFromServer, orderBy, limit, startAfter, or, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
+import { aiBandMap, computeProgress, convertToIELTS, fullmockBands, resultDate } from './progress';
+import { PART_NAME, coverageOf, isEmptyResult, sittingsOf } from './coverage';
 
-/* ─── IELTS Band Conversion ─── */
-export function convertToIELTS(score, total, type) {
-  if (type === 'writing') return null;
-  if (type === 'fullmock') return null;
-  const n = Math.round((score / (total || 40)) * 40);
-  if (n >= 39) return 9.0;
-  if (n >= 37) return 8.5;
-  if (n >= 35) return 8.0;
-  if (n >= 33) return 7.5;
-  if (n >= 30) return 7.0;
-  if (n >= 27) return 6.5;
-  if (n >= 23) return 6.0;
-  if (n >= 19) return 5.5;
-  if (n >= 15) return 5.0;
-  if (n >= 13) return 4.5;
-  if (n >= 10) return 4.0;
-  return 3.5;
-}
+export { convertToIELTS };
 
 export function getBandClass(band) {
   const s = parseFloat(band);
@@ -55,9 +40,7 @@ const TEST_COLLECTIONS = {
 
 /* ─── Shared timestamp helpers ─── */
 function tsOf(r) {
-  if (r.createdAt?.toDate) return r.createdAt.toDate();
-  if (r.submittedAt?.toDate) return r.submittedAt.toDate();
-  return new Date(0);
+  return resultDate(r) || new Date(0);
 }
 
 function byNewest(a, b) {
@@ -69,7 +52,7 @@ function byNewest(a, b) {
    once per session instead of once per result row. */
 const titleCache = new Map(); // "type:testId" -> title string
 
-function fallbackTitle(type, testId) {
+export function fallbackTitle(type, testId) {
   const num = numberFromId(testId) ?? '';
   return `${formatType(type)} Test ${num}`.toString().trim();
 }
@@ -153,93 +136,98 @@ async function resolveDisplayTitles(results) {
   });
 }
 
-/* ─── Fetch results for a skill ─── */
-async function fetchResults(userId, type) {
-  const col = COLLECTIONS[type];
-  if (!col) return [];
-  try {
-    const userEmail = auth?.currentUser?.email || "MISSING_EMAIL";
-    const q = query(collection(db, col), or(
+/* ─── A student's own results ───
+   Read once per visit and shared by Home, My Progress and the test lists.
+   Tests open as separate pages, so coming back from one always starts fresh.
+   A failed read is not kept and reaches the page as an error: "no results
+   yet" must never stand in for "could not load". */
+const ownResults = new Map(); // "uid:type" -> Promise<results>
+
+function cached(key, load) {
+  if (!ownResults.has(key)) {
+    const p = load();
+    ownResults.set(key, p);
+    p.catch(() => ownResults.delete(key));
+  }
+  return ownResults.get(key);
+}
+
+/* `email` finds results saved before they carried a uid; staff looking at a
+   student pass the student's, otherwise it is the signed-in person's own. */
+function fetchResults(userId, type, email) {
+  return cached(`${userId}:${type}`, async () => {
+    const userEmail = email || auth?.currentUser?.email || "MISSING_EMAIL";
+    const snap = await getDocs(query(collection(db, COLLECTIONS[type]), or(
       where('userId', '==', userId),
       where('name', '==', userEmail),
       where('email', '==', userEmail)
-    ));
-    const snap = await getDocs(q);
-    const results = [];
-    snap.forEach(d => results.push({ id: d.id, type, ...d.data() }));
-
+    )));
+    const results = snap.docs.map(d => ({ id: d.id, type, ...d.data() }));
     await resolveDisplayTitles(results);
-
-    results.sort(byNewest);
-    return results;
-  } catch (err) {
-    console.error(`Failed to fetch ${type} results:`, err);
-    return [];
-  }
+    return results.sort(byNewest);
+  });
 }
 
-/* ─── Hook: all results across skills ─── */
-export function useAllResults(userId) {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    (async () => {
-      const perType = await Promise.all(
-        Object.keys(COLLECTIONS).map(type => fetchResults(userId, type))
-      );
-      const all = perType.flat().sort(byNewest);
-      if (!cancelled) {
-        setResults(all);
-        setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [userId]);
-
-  return { results, loading };
+function fetchAIResults(userId) {
+  return cached(`${userId}:aifeedback`, async () => {
+    const snap = await getDocs(query(collection(db, 'aiWritingFeedback'), where('userId', '==', userId)));
+    return snap.docs.map(d => ({ id: d.id, type: 'aifeedback', ...d.data() })).sort(byNewest);
+  });
 }
 
-/* ─── Hook: results for single skill ─── */
-export function useSkillResults(userId, type) {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
+const ALL_TYPES = Object.keys(COLLECTIONS);
+const NONE = [];
+
+/* Results of the given types, newest first, with the band of every
+   AI-checked writing test (submission id → band). */
+function useResultsOf(userId, types, email = '') {
+  const key = userId && types.length ? JSON.stringify([userId, types, email]) : '';
+  const [state, setState] = useState({ key: '', results: [], aiResults: [], error: false });
 
   useEffect(() => {
-    if (!userId || !type) return;
+    if (!key) return;
+    const [uid, wanted, mail] = JSON.parse(key);
     let cancelled = false;
-    fetchResults(userId, type).then(r => {
-      if (!cancelled) { setResults(r); setLoading(false); }
-    });
-    return () => { cancelled = true; };
-  }, [userId, type]);
-
-  return { results, loading };
-}
-
-/* ─── Hook: latest result per skill (for Home stat cards) ─── */
-export function useLatestResults(userId) {
-  const [latest, setLatest] = useState({});
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    (async () => {
-      const types = Object.keys(COLLECTIONS);
-      const perType = await Promise.all(types.map(type => fetchResults(userId, type)));
-      const out = {};
-      types.forEach((type, i) => {
-        out[type] = perType[i].length > 0 ? perType[i][0] : null;
+    Promise.all([
+      Promise.all(wanted.map(type => fetchResults(uid, type, mail))),
+      wanted.includes('writing') ? fetchAIResults(uid) : [],
+    ])
+      .then(([perType, aiResults]) => {
+        if (!cancelled) setState({ key, results: perType.flat().sort(byNewest), aiResults, error: false });
+      })
+      .catch(err => {
+        console.error('Failed to fetch results:', err);
+        if (!cancelled) setState({ key, results: [], aiResults: [], error: true });
       });
-      if (!cancelled) { setLatest(out); setLoading(false); }
-    })();
     return () => { cancelled = true; };
-  }, [userId]);
+  }, [key]);
 
-  return { latest, loading };
+  const current = state.key === key && key !== '';
+  const results = current ? state.results : NONE;
+  const aiResults = current ? state.aiResults : NONE;
+  const aiBands = useMemo(() => aiBandMap(aiResults, aiOverallBand), [aiResults]);
+  return { results, aiResults, aiBands, loading: !current, error: current && state.error };
+}
+/* ─── Hook: everything the student has done, and the level it adds up to ─── */
+export function useProgress(userId, email) {
+  const data = useResultsOf(userId, ALL_TYPES, email);
+  const progress = useMemo(() => computeProgress(data.results, data.aiBands), [data.results, data.aiBands]);
+  return { ...data, progress };
+}
+
+/* ─── Hook: the student's results for one kind of test, grouped by test ─── */
+export function useResultsByTest(userId, type) {
+  const { results, aiBands, loading, error } = useResultsOf(userId, COLLECTIONS[type] ? [type] : NONE);
+  const byTest = useMemo(() => {
+    const map = new Map(); // test id -> results, newest first
+    results.forEach(r => {
+      if (isEmptyResult(r)) return; // opened and handed in empty: not done
+      if (!map.has(r.testId)) map.set(r.testId, []);
+      map.get(r.testId).push(r);
+    });
+    return map;
+  }, [results]);
+  return { byTest, aiBands, loading, error };
 }
 
 /* ─── Hook: tests for a skill ─── */
@@ -272,30 +260,6 @@ export function useTests(type) {
   return { tests, loading };
 }
 
-/* ─── Fetch latest user result for a specific test ─── */
-export async function getUserTestResult(userId, type, testId) {
-  const col = COLLECTIONS[type];
-  if (!col) return null;
-  try {
-    const q = query(
-      collection(db, col),
-      where('userId', '==', userId),
-      where('testId', '==', testId),
-      orderBy('createdAt', 'desc'),
-      limit(1)
-    );
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const d = snap.docs[0];
-      return { id: d.id, type, ...d.data() };
-    }
-    return null;
-  } catch (err) {
-    console.error(`Failed to fetch ${type} result for test ${testId}:`, err);
-    return null;
-  }
-}
-
 /* ─── Admin: every student's results, a page at a time ───
    The collections hold thousands of results (reading alone ~5 300), so the
    admin list reads the newest ADMIN_PAGE_SIZE and fetches the next page only
@@ -315,14 +279,14 @@ const ADMIN_SOURCES = {
 };
 
 let usersPromise = null; // uid -> { name, email, username }, read once per session
-function loadUsers() {
+export function loadUsers() {
   if (!usersPromise) {
     usersPromise = getDocs(collection(db, 'users'))
       .then(snap => {
         const map = new Map();
         snap.forEach(d => {
           const u = d.data();
-          map.set(d.id, { name: u.name || u.email || d.id, email: u.email || '', username: u.username || '' });
+          map.set(d.id, { name: u.name || u.email || d.id, email: u.email || '', username: u.username || '', role: u.role || 'student', photoURL: u.photoURL || '' });
         });
         return map;
       })
@@ -331,21 +295,21 @@ function loadUsers() {
   return usersPromise;
 }
 
+/* Results carry the student's email as `name` and AI checks only the uid, so
+   the real name comes from the users list. Without it the rows still show. */
 async function decorateAdminRows(type, rows) {
-  if (type === 'aifeedback') {
-    // AI feedback docs carry only the uid: the name comes from the users list
-    const users = await loadUsers().catch(err => {
+  const [users] = await Promise.all([
+    loadUsers().catch(err => {
       console.error('Failed to fetch users:', err);
       return new Map();
-    });
-    rows.forEach(r => {
-      const u = users.get(r.userId);
-      r.name = u?.name || r.userId;
-      r.email = u?.email || '';
-    });
-  } else {
-    await resolveDisplayTitles(rows);
-  }
+    }),
+    type === 'aifeedback' ? null : resolveDisplayTitles(rows),
+  ]);
+  rows.forEach(r => {
+    const u = users.get(r.userId);
+    r.email = u?.email || r.email || '';
+    r.name = u?.name || r.name || r.userId;
+  });
   return rows;
 }
 
@@ -495,133 +459,32 @@ export function getTestUrl(type, testId, mode) {
   return urls[type] || '#';
 }
 
-export function getScoreDisplay(result) {
+/* The score of a result in a few words. `band` is null when the test has none:
+   writing that was not checked, and a test that was not done to the end. A
+   full mock's band covers its two marked parts. `label` is the band as shown:
+   under 10 of 40 it is "<4.0", because the result page says "Below 4.0" there
+   (3.5 is only used for counting). `partial` says what is missing. */
+export function describeScore(result, aiBands) {
+  const shown = (band, detail, partial = '') => ({ band, detail, partial, label: band === null ? '' : band.toFixed(1) });
+  if (isEmptyResult(result)) return shown(null, '', 'No answers');
   if (result.type === 'fullmock') {
-    return `Band ${result.overallBand || 'N/A'}`;
+    const { listening, reading, both } = fullmockBands(result);
+    const detail = [listening !== null && `Listening ${listening.toFixed(1)}`, reading !== null && `Reading ${reading.toFixed(1)}`]
+      .filter(Boolean).join(' · ');
+    return shown(both, detail, both === null ? 'Unfinished' : '');
   }
   if (result.type === 'writing') {
-    return `${result.totalWordCount || 0} words`;
+    return shown(aiBands?.get(result.id) ?? null, `${result.totalWordCount || 0} words`);
   }
-  const band = convertToIELTS(result.score || 0, result.total || 40, result.type);
-  return `${result.score || 0}/${result.total || 40} (Band ${band})`;
-}
-
-export function getLatestBand(result) {
-  if (!result) return '—';
-  if (result.type === 'fullmock') return result.overallBand || '—';
-  if (result.type === 'writing') return `${result.totalWordCount || 0}w`;
-  return convertToIELTS(result.score || 0, result.total || 40, result.type);
-}
-
-/* ─── Hook: New Dashboard Stats ─── */
-export function useDashboardStats(userId) {
-  const { results, loading } = useAllResults(userId);
-  const [stats, setStats] = useState({
-    bestScore: null,
-    strongSkill: { name: 'Listening', score: '0.0' },
-    weakArea: { name: 'Reading', score: '0.0' },
-    totalTests: 0,
-    activity: {}
-  });
-
-  useEffect(() => {
-    if (loading) return;
-
-    let bestScoreObj = null;
-    let maxBand = -1;
-    let listeningTotal = 0, listeningCount = 0;
-    let readingTotal = 0, readingCount = 0;
-    const activityMap = {};
-
-    results.forEach(r => {
-      // Activity Calendar Date
-      const dateObj = r.createdAt?.toDate ? r.createdAt.toDate() : (r.submittedAt?.toDate ? r.submittedAt.toDate() : null);
-      if (dateObj) {
-        const dateStr = dateObj.toLocaleDateString('en-CA'); // format: YYYY-MM-DD
-        activityMap[dateStr] = (activityMap[dateStr] || 0) + 1;
-      }
-
-      // Best Score
-      let band = 0;
-      if (r.type === 'fullmock') {
-        band = parseFloat(r.overallBand) || 0;
-      } else if (r.type === 'listening' || r.type === 'reading') {
-        const val = convertToIELTS(r.score || 0, r.total || 40, r.type) || 0;
-        band = parseFloat(val);
-      }
-
-      if (band > maxBand) {
-        maxBand = band;
-        bestScoreObj = { band, type: r.type, id: r.id };
-      }
-
-      // Strong/Weak Skills
-      if (r.type === 'listening') {
-        listeningTotal += band;
-        listeningCount++;
-      } else if (r.type === 'reading') {
-        readingTotal += band;
-        readingCount++;
-      }
-    });
-
-    const avgL = listeningCount > 0 ? listeningTotal / listeningCount : 0;
-    const avgR = readingCount > 0 ? readingTotal / readingCount : 0;
-
-    let strongSkill = { name: 'Reading', score: '0.0' };
-    let weakArea = { name: 'Listening', score: '0.0' };
-
-    if (listeningCount > 0 || readingCount > 0) {
-      if (avgL >= avgR) {
-        strongSkill = { name: 'Listening', score: avgL.toFixed(1) };
-        weakArea = { name: 'Reading', score: Math.max(0, avgR).toFixed(1) };
-      } else {
-        strongSkill = { name: 'Reading', score: avgR.toFixed(1) };
-        weakArea = { name: 'Listening', score: avgL.toFixed(1) };
-      }
-    }
-
-    setStats({
-      bestScore: bestScoreObj,
-      strongSkill,
-      weakArea,
-      totalTests: results.length,
-      activity: activityMap
-    });
-
-  }, [results, loading]);
-
-  return { stats, loading };
-}
-
-/* ─── Hook: AI Writing Feedback results for current user ─── */
-export function useAIFeedbackResults(userId) {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const q = query(
-          collection(db, 'aiWritingFeedback'),
-          where('userId', '==', userId)
-        );
-        const snap = await getDocs(q);
-        const arr = [];
-        snap.forEach(d => arr.push({ id: d.id, type: 'aifeedback', ...d.data() }));
-        arr.sort(byNewest);
-        if (!cancelled) { setResults(arr); setLoading(false); }
-      } catch (err) {
-        console.error('Failed to fetch AI feedback results:', err);
-        if (!cancelled) { setResults([]); setLoading(false); }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [userId]);
-
-  return { results, loading };
+  const [sitting] = sittingsOf(result);
+  const cover = coverageOf(sitting);
+  if (!cover.complete) {
+    const name = PART_NAME[result.type];
+    return shown(null, `${sitting.score}/${cover.questions}`, `${cover.parts.length} of ${cover.of} ${name}s`);
+  }
+  const band = convertToIELTS(sitting.score, sitting.total, result.type);
+  const out = shown(band, `${sitting.score}/${sitting.total}`);
+  return band < 4 ? { ...out, label: '<4.0' } : out;
 }
 
 /* ─── Hook: Target Score ─── */

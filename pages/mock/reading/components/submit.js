@@ -5,14 +5,14 @@
 // connection returns, even after a refresh. Each sitting has one fixed
 // result id, so sending twice can never create two results, and a
 // second send after a silent success is recognised as already done.
-import { readingState } from "./state.js?v=3.10";
-import { saveSession, clearSession } from "./session.js?v=3.10";
-import { gradeItems } from "../../engine/index.js?v=3.10";
-import { answeredMap } from "./questions.js?v=3.10";
+import { readingState } from "./state.js?v=3.11";
+import { saveSession, clearSession, TEST_DURATION_MS } from "./session.js?v=3.11";
+import { gradeItems } from "../../engine/index.js?v=3.11";
+import { answeredMap } from "./questions.js?v=3.11";
 
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.10";
+} from "../../engine/account.js?v=3.11";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -25,6 +25,15 @@ function withTimeout(promise, ms) {
       setTimeout(() => reject(Object.assign(new Error("timed out"), { code: "timeout" })), ms)
     ),
   ]);
+}
+
+/** Seconds on the test: off the hour's clock, or analyse mode's stopwatch. */
+function secondsSpent() {
+  const s = readingState.session;
+  const ms = readingState.mode === "analyse"
+    ? s.elapsed
+    : s.deadline ? TEST_DURATION_MS - Math.max(0, s.deadline - Date.now()) : 0;
+  return Math.round((ms || 0) / 1000);
 }
 
 /**
@@ -46,6 +55,7 @@ export function buildPayload() {
     testId: readingState.testId,
     score: graded.correct,
     total: graded.total,
+    timeSpent: secondsSpent(),
     answers,
     correctAnswers,
     ...(readingState.mode === "analyse" ? { mode: "analyse" } : {}),

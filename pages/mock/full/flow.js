@@ -172,11 +172,13 @@ export function buildFullmockPayload(sitting, user, test, testId) {
 
     listeningScore: L.score,
     listeningTotal: L.total,
+    listeningTimeSpent: L.timeSpent || 0,
     listeningAnswers: L.answers,
     listeningCorrectAnswers: L.correctAnswers,
 
     readingScore: R.score,
     readingTotal: R.total,
+    readingTimeSpent: R.timeSpent || 0,
     readingAnswers: R.answers,
     readingCorrectAnswers: R.correctAnswers,
 

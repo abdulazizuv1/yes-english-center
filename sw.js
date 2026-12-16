@@ -3,14 +3,14 @@
  * Provides offline support and caching
  */
 
-const CACHE_NAME = 'yes-english-center-v14';
-const STATIC_CACHE = 'yes-static-v14';
-const DYNAMIC_CACHE = 'yes-dynamic-v14';
+const CACHE_NAME = 'yes-english-center-v15';
+const STATIC_CACHE = 'yes-static-v15';
+const DYNAMIC_CACHE = 'yes-dynamic-v15';
 // The mock tests (reading, listening, writing and the full mock that runs
 // them in turn) must reopen after a refresh with no internet, so their own
 // files (and the Firebase SDK they import) are kept here. Network first:
 // students always get the newest version while online.
-const TEST_CACHE = 'yes-tests-v10';
+const TEST_CACHE = 'yes-tests-v11';
 // The listening test keeps its recordings here itself (audioStore.js);
 // this worker only has to leave that cache alone.
 const LISTENING_AUDIO_CACHE = 'yes-listening-audio-v1';

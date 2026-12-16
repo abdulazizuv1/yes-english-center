@@ -6,9 +6,9 @@
 // paused, with the same time left, because the clock counts to a deadline
 // and a pause simply moves that deadline later by however long the test
 // stood still.
-import { readingState } from "./state.js?v=3.10";
-import { saveSession } from "./session.js?v=3.10";
-import { formatRemaining } from "./timer.js?v=3.10";
+import { readingState } from "./state.js?v=3.11";
+import { saveSession } from "./session.js?v=3.11";
+import { formatRemaining } from "./timer.js?v=3.11";
 
 export const isPaused = () => !!readingState.session?.pausedAt;
 

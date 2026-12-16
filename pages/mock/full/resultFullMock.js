@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.10";
+import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.11";
 
 
 const app = initializeApp(firebaseConfig);
@@ -119,12 +119,13 @@ function updateResultDisplay() {
   const listeningBand = convertListeningToIELTS(listeningScore);
   const readingBand = convertReadingToIELTS(readingScore);
   
-  // Overall band is the average of listening and reading bands (IELTS standard)
-  const overallBand = ((listeningBand + readingBand) / 2).toFixed(1);
+  // The average of the two marked parts, to the nearest half band (quarters go
+  // up, as in IELTS). Writing is not marked here, so it is not called "overall".
+  const overallBand = (Math.round(listeningBand + readingBand) / 2).toFixed(1);
 
   // Update main score display - show overall band instead of total score
   safeUpdate("overallBand", overallBand);
-  safeUpdate("overallBandLabel", "Overall Band Score");
+  safeUpdate("overallBandLabel", "Listening + Reading");
 
   // Update individual scores with bands
   safeUpdate("listeningScore", `${listeningScore} / ${listeningTotal}`);

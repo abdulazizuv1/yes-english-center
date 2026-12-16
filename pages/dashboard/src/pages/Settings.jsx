@@ -1,33 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useAllResults, useSkillResults, useAIFeedbackResults, convertToIELTS, getTypeIcon, formatType, getScoreDisplay, getResultUrl, getBandClass, aiOverallBand } from '../hooks/useResults';
 import { doc, updateDoc, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, auth, storage } from '../firebase';
-import { Line } from 'react-chartjs-2';
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler } from 'chart.js';
-import { User, BarChart3, FileText, Camera } from 'lucide-react';
+import { db, storage } from '../firebase';
+import { Camera } from 'lucide-react';
 import './Settings.css';
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
 export default function Settings() {
     const { user, userData } = useAuth();
-    const [tab, setTab] = useState('results');
-    const { results, loading: resultsLoading } = useAllResults(user?.uid);
-    const { results: aiResults, loading: aiLoading } = useAIFeedbackResults(user?.uid);
-    const [filter, setFilter] = useState('all');
-
-    const filteredResults = filter === 'all'
-        ? [...results, ...aiResults].sort((a, b) => {
-            const da = a.createdAt?.toDate ? a.createdAt.toDate() : (a.submittedAt?.toDate ? a.submittedAt.toDate() : new Date(0));
-            const db2 = b.createdAt?.toDate ? b.createdAt.toDate() : (b.submittedAt?.toDate ? b.submittedAt.toDate() : new Date(0));
-            return db2 - da;
-          })
-        : filter === 'aifeedback'
-        ? aiResults
-        : results.filter(r => r.type === filter);
 
     return (
         <div className="settings-page page-enter">
@@ -49,201 +30,12 @@ export default function Settings() {
                 </div>
             </div>
 
-            {/* Tabs */}
-            <div className="settings-tabs">
-                <button className={`tab-btn ${tab === 'results' ? 'active' : ''}`} onClick={() => setTab('results')}>
-                    <FileText size={16} /> Results
-                </button>
-                <button className={`tab-btn ${tab === 'statistics' ? 'active' : ''}`} onClick={() => setTab('statistics')}>
-                    <BarChart3 size={16} /> Statistics
-                </button>
-                <button className={`tab-btn ${tab === 'personal' ? 'active' : ''}`} onClick={() => setTab('personal')}>
-                    <User size={16} /> Personal
-                </button>
-            </div>
-
-            {/* Results Tab */}
-            {tab === 'results' && (
-                <div className="tab-content">
-                    <div className="filter-row">
-                        {['all', 'listening', 'reading', 'writing', 'fullmock', 'aifeedback'].map(f => (
-                            <button key={f} className={`filter-btn ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-                                {f === 'all' ? 'All' : f === 'aifeedback' ? '🤖 AI Feedback' : formatType(f)}
-                            </button>
-                        ))}
-                    </div>
-                    <div className="results-list">
-                        {(resultsLoading || (filter === 'aifeedback' && aiLoading)) ? (
-                            <div className="loading-container"><div className="spinner" /><span>Loading...</span></div>
-                        ) : filteredResults.length === 0 ? (
-                            <div className="empty-state glass-card"><span className="empty-icon">📝</span><p>No results found.</p></div>
-                        ) : (
-                            filteredResults.map((r, i) => {
-                                if (r.type === 'aifeedback') {
-                                    const date = r.createdAt?.toDate
-                                        ? r.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                                        : '—';
-                                    const overall = aiOverallBand(r.feedback) ?? '—';
-                                    const bandCls = overall !== '—' ? getBandClass(overall) : '';
-                                    return (
-                                        <a key={r.id || i} href={`/pages/ai-feedback/?id=${r.submissionId}`} className="result-row glass-card">
-                                            <span className="result-row-icon">🤖</span>
-                                            <div className="result-row-info">
-                                                <span className="result-row-type" style={{ fontWeight: 500 }}>AI Writing Feedback</span>
-                                                <span className="result-row-date">{date}</span>
-                                            </div>
-                                            <span className={`result-row-score ${bandCls}`}>Band {overall}</span>
-                                        </a>
-                                    );
-                                }
-
-                                let date = '—';
-                                if (r.type === 'writing' && r.submittedAt) {
-                                    if (r.submittedAt.toDate) {
-                                        date = r.submittedAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                                    } else if (typeof r.submittedAt === 'string') {
-                                        date = r.submittedAt.split(' at ')[0];
-                                    }
-                                } else if (r.createdAt?.toDate) {
-                                    date = r.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                                }
-
-                                const testName = r.displayTitle || formatType(r.type);
-
-                                return (
-                                    <a key={r.id || i} href={getResultUrl(r.type, r.id)} className="result-row glass-card">
-                                        <span className="result-row-icon">{getTypeIcon(r.type)}</span>
-                                        <div className="result-row-info">
-                                            <span className="result-row-type" style={{ fontWeight: 500 }}>{testName}</span>
-                                            <span className="result-row-date">{date}</span>
-                                        </div>
-                                        <span className="result-row-score">{getScoreDisplay(r)}</span>
-                                    </a>
-                                );
-                            })
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* Statistics Tab */}
-            {tab === 'statistics' && <StatsTab userId={user?.uid} />}
-
-            {/* Personal Tab */}
-            {tab === 'personal' && <PersonalTab />}
+            <PersonalTab />
         </div>
     );
 }
 
-/* ─── Statistics Tab ─── */
-function StatsTab({ userId }) {
-    const [skill, setSkill] = useState('listening');
-    const { results, loading } = useSkillResults(userId, skill);
-
-    const sorted = [...results].sort((a, b) => {
-        const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(0);
-        const db2 = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(0);
-        return da - db2;
-    });
-
-    const labels = sorted.map(r => {
-        const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date();
-        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    });
-
-    const data = sorted.map(r => {
-        if (skill === 'fullmock') return r.overallBand || 0;
-        if (skill === 'writing') return r.totalWordCount || 0;
-        return convertToIELTS(r.score || 0, r.total || 40, skill);
-    });
-
-    const chartData = {
-        labels,
-        datasets: [{
-            label: `${formatType(skill)} Progress`,
-            data,
-            borderColor: '#1763e1',
-            backgroundColor: 'rgba(23, 99, 225, 0.08)',
-            borderWidth: 3,
-            tension: 0.4,
-            fill: true,
-            pointRadius: 5,
-            pointHoverRadius: 7,
-            pointBackgroundColor: '#1763e1',
-            pointBorderColor: '#fff',
-            pointBorderWidth: 2,
-        }],
-    };
-
-    const chartOptions = {
-        responsive: true,
-        maintainAspectRatio: true,
-        plugins: {
-            legend: { position: 'top', labels: { font: { size: 13, weight: '600' } } },
-            tooltip: {
-                backgroundColor: 'rgba(255,255,255,0.95)',
-                titleColor: '#0f172a',
-                bodyColor: '#475569',
-                borderColor: '#1763e1',
-                borderWidth: 1,
-                padding: 12,
-            },
-        },
-        scales: {
-            y: {
-                beginAtZero: skill === 'writing',
-                title: { display: true, text: skill === 'writing' ? 'Word Count' : 'IELTS Band', font: { size: 13, weight: '600' } },
-            },
-            x: {
-                title: { display: true, text: 'Test Date', font: { size: 13, weight: '600' } },
-            },
-        },
-    };
-
-    // Trend feedback
-    let trend = null;
-    if (data.length >= 2) {
-        const diff = data[data.length - 1] - data[0];
-        if (diff > 0.5 || (skill === 'writing' && diff > 50)) trend = { icon: '📈', label: 'Improving', color: '#10b981' };
-        else if (diff < -0.5 || (skill === 'writing' && diff < -50)) trend = { icon: '📉', label: 'Needs Attention', color: '#ef4444' };
-        else trend = { icon: '➡️', label: 'Consistent', color: '#f59e0b' };
-    }
-
-    return (
-        <div className="tab-content">
-            <div className="stats-controls">
-                <select value={skill} onChange={e => setSkill(e.target.value)} className="skill-select">
-                    <option value="listening">Listening</option>
-                    <option value="reading">Reading</option>
-                    <option value="writing">Writing</option>
-                    <option value="fullmock">Full Mock</option>
-                </select>
-            </div>
-            {loading ? (
-                <div className="loading-container"><div className="spinner" /><span>Loading stats...</span></div>
-            ) : data.length === 0 ? (
-                <div className="empty-state glass-card"><span className="empty-icon">📊</span><p>No data yet for {formatType(skill)}.</p></div>
-            ) : (
-                <>
-                    <div className="chart-container glass-card">
-                        <Line data={chartData} options={chartOptions} />
-                    </div>
-                    {trend && (
-                        <div className="trend-card glass-card" style={{ borderLeft: `4px solid ${trend.color}` }}>
-                            <span className="trend-icon">{trend.icon}</span>
-                            <div>
-                                <strong>{trend.label}</strong>
-                                <p>{data.length} tests completed • Latest: {data[data.length - 1]}{skill !== 'writing' ? ' band' : ' words'}</p>
-                            </div>
-                        </div>
-                    )}
-                </>
-            )}
-        </div>
-    );
-}
-
-/* ─── Personal Tab ─── */
+/* ─── Photo, name, username, password ─── */
 function PersonalTab() {
     const { user, userData } = useAuth();
     const [name, setName] = useState(userData?.name || '');
@@ -320,7 +112,7 @@ function PersonalTab() {
     };
 
     return (
-        <div className="tab-content personal-tab">
+        <div className="personal-tab">
             {msg && <div className={`flash-msg ${msg.type}`}>{msg.text}</div>}
 
             {/* Profile Picture */}
