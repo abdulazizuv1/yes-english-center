@@ -681,3 +681,18 @@ export function useTargetScore(userId, userEmail) {
 
   return { target, saveTargetScore, loading };
 }
+
+/* The overall band of an AI-marked writing test, counted from its criteria:
+   feedback saved before functions/writingBands.js holds the model's own
+   arithmetic, which sometimes rounded up. Same rules as that file. */
+export function aiOverallBand(feedback) {
+  const band = (task, keys) => {
+    const marks = keys.map(key => task?.[key]);
+    if (!marks.every(m => typeof m === 'number')) return task?.score ?? null;
+    return Math.floor((marks.reduce((a, b) => a + b, 0) / marks.length) * 2) / 2;
+  };
+  const one = band(feedback?.task1, ['TA', 'CC', 'LR', 'GRA']);
+  const two = band(feedback?.task2, ['TR', 'CC', 'LR', 'GRA']);
+  if (typeof one !== 'number' || typeof two !== 'number') return feedback?.overall ?? null;
+  return Math.round(((one + two * 2) / 3) * 2) / 2;
+}

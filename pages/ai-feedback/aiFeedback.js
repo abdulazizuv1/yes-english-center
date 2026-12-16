@@ -123,6 +123,24 @@ function parseAnnotatedText(rawText) {
   }).join("");
 }
 
+/* ── Bands ──────────────────────────────────────────────────────────── */
+
+/* Counted from the criteria, not read from the saved scores: older feedback
+   holds the model's own arithmetic, which sometimes rounded up. Same rules as
+   functions/writingBands.js. */
+function taskBand(task, keys) {
+  const marks = keys.map((key) => task?.[key]);
+  if (!marks.every((m) => typeof m === "number")) return task?.score ?? null;
+  return Math.floor((marks.reduce((a, b) => a + b, 0) / marks.length) * 2) / 2;
+}
+
+function overallBand(f) {
+  const one = taskBand(f?.task1, ["TA", "CC", "LR", "GRA"]);
+  const two = taskBand(f?.task2, ["TR", "CC", "LR", "GRA"]);
+  if (typeof one !== "number" || typeof two !== "number") return f?.overall ?? null;
+  return Math.round(((one + two * 2) / 3) * 2) / 2;
+}
+
 /* ── Main render ────────────────────────────────────────────────────── */
 
 function renderStructuredFeedback(data) {
@@ -130,7 +148,7 @@ function renderStructuredFeedback(data) {
   if (!f) { showError("Feedback data is missing or corrupted."); return; }
 
   // Overall band
-  document.getElementById("overallBand").textContent = f.overall ?? "—";
+  document.getElementById("overallBand").textContent = overallBand(f) ?? "—";
   if (data.createdAt) {
     const date = data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
     document.getElementById("feedbackDateRow").textContent = date.toLocaleDateString("en-US", {
@@ -155,7 +173,7 @@ function renderStructuredFeedback(data) {
 
 function renderTask(taskId, taskData, criteriaKeys) {
   // Header score
-  document.getElementById(`${taskId}Score`).textContent = `Band ${taskData.score ?? "—"}`;
+  document.getElementById(`${taskId}Score`).textContent = `Band ${taskBand(taskData, criteriaKeys) ?? "—"}`;
 
   // Criteria grid
   document.getElementById(`${taskId}Criteria`).innerHTML = criteriaKeys.map((key) => {
@@ -252,7 +270,7 @@ async function loadHistory(uid) {
           hour: "2-digit", minute: "2-digit",
         });
       }
-      const overall = data.feedback?.overall ?? "?";
+      const overall = overallBand(data.feedback) ?? "?";
       const item = document.createElement("div");
       item.className = "history-item" + (data.submissionId === submissionId ? " active" : "");
       item.innerHTML = `

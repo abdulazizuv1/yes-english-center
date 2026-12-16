@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useAllResults, useSkillResults, useAIFeedbackResults, convertToIELTS, getTypeIcon, formatType, getScoreDisplay, getResultUrl, getBandClass } from '../hooks/useResults';
+import { useAllResults, useSkillResults, useAIFeedbackResults, convertToIELTS, getTypeIcon, formatType, getScoreDisplay, getResultUrl, getBandClass, aiOverallBand } from '../hooks/useResults';
 import { doc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -83,7 +83,7 @@ export default function Settings() {
                                     const date = r.createdAt?.toDate
                                         ? r.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
                                         : '—';
-                                    const overall = r.feedback?.overall ?? '—';
+                                    const overall = aiOverallBand(r.feedback) ?? '—';
                                     const bandCls = overall !== '—' ? getBandClass(overall) : '';
                                     return (
                                         <a key={r.id || i} href={`/pages/ai-feedback/?id=${r.submissionId}`} className="result-row glass-card">

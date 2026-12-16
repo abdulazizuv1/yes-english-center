@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { useAdminResults, useAdminResultsSearch, ADMIN_PAGE_SIZE, getResultUrl, convertToIELTS, getBandClass, formatType } from '../hooks/useResults';
+import { useAdminResults, useAdminResultsSearch, ADMIN_PAGE_SIZE, getResultUrl, convertToIELTS, getBandClass, formatType, aiOverallBand } from '../hooks/useResults';
 import { ClipboardList, Headphones, BookOpen, PenTool, FileText, Bot, ArrowLeft, Search, ArrowRight, ChevronDown } from 'lucide-react';
 import './UsersTestResults.css';
 
@@ -68,7 +68,7 @@ function ResultRow({ type, r }) {
     );
 
     if (type === 'aifeedback') {
-        const overall = r.feedback?.overall ?? '—';
+        const overall = aiOverallBand(r.feedback) ?? '—';
         const badgeCls = overall !== '—' ? getBandClass(overall) : 'band-writing';
         return (
             <a href={`/pages/ai-feedback/?id=${r.submissionId}`} className="utr-result-item glass-card">

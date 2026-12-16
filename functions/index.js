@@ -10,6 +10,7 @@ import {
   cleanName, cleanPhone, pick, isBot,
 } from "./leadGuard.js";
 import { cleanAnswers, scoreAnswers } from "./levelTest.js";
+import { withCountedBands } from "./writingBands.js";
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -127,7 +128,9 @@ export const deleteUser = functions.https.onRequest((req, res) => {
   });
 });
 
-const CLAUDE_MODEL = "claude-sonnet-4-6";
+const CLAUDE_MODEL = "claude-sonnet-4-6";         // reading analysis
+const WRITING_MODEL = "claude-opus-5-5";          // writing feedback
+const WRITING_FALLBACK_MODEL = "claude-sonnet-4-6"; // if the first one declines an essay
 
 const SYSTEM_PROMPT = `You are a strict IELTS Writing examiner. Grade honestly using official band descriptors. Never inflate scores.
 
@@ -358,7 +361,33 @@ function getWeekKey(date) {
   return `${d.getFullYear()}-W${String(weekNum).padStart(2, "0")}`;
 }
 
-export const generateAIFeedback = functions.https.onRequest((req, res) => {
+/**
+ * Marks one writing submission and returns the feedback object. The model
+ * thinks before it answers, so the reply's text is not its first block and
+ * max_tokens has to hold the thinking too.
+ */
+async function markWriting(userContent) {
+  const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY, timeout: 240_000, maxRetries: 1 });
+  for (const model of [WRITING_MODEL, WRITING_FALLBACK_MODEL]) {
+    const message = await client.messages.create({
+      model,
+      max_tokens: 20000,
+      output_config: { effort: "high" },
+      system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: userContent }],
+    });
+    console.log("Writing feedback:", model, message.stop_reason, JSON.stringify(message.usage));
+    if (message.stop_reason === "refusal") continue;
+
+    const text = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+    const json = text.match(/\{[\s\S]*\}/);
+    if (!json) throw new SyntaxError(`No JSON in the reply (stop_reason: ${message.stop_reason})`);
+    return withCountedBands(JSON.parse(json[0]));
+  }
+  throw new Error("Both models declined the submission");
+}
+
+export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 540 }, (req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Only POST requests are allowed" });
@@ -468,17 +497,7 @@ export const generateAIFeedback = functions.https.onRequest((req, res) => {
     // Call Claude API
     let feedbackJson;
     try {
-      const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
-      const message = await client.messages.create({
-        model: CLAUDE_MODEL,
-        max_tokens: 4096,
-        system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-        messages: [{ role: "user", content: userContent }],
-      });
-      const rawText = message.content[0].text;
-      // Strip markdown code fences if present
-      const cleaned = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-      feedbackJson = JSON.parse(cleaned);
+      feedbackJson = await markWriting(userContent);
     } catch (err) {
       console.error("Claude API or parse error:", err);
       await usageRef.transaction((c) => Math.max(0, (c || 1) - 1)).catch(() => {});
