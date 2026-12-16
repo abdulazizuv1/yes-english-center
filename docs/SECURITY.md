@@ -30,14 +30,13 @@ Status of the July 2026 security cleanup, plus the actions that still need a hum
 
 ## ⚠️ Actions required (cannot be done from code)
 
-1. **Revoke all three exposed Telegram bot tokens** via @BotFather (`/revoke`):
-   - `8312079942:AAHs...` (test submissions)
-   - `8058733911:AAG6...` (landing contact form)
-   - `8614804182:AAEL...` (dashboard feedback)
-   They are in git history and were shipped to every browser — assume compromised.
-2. Put the new token in `functions/.env` (`TELEGRAM_BOT_TOKEN`). One bot is enough now;
-   each recipient chat (`TELEGRAM_CHAT_ID`, `TELEGRAM_FEEDBACK_CHAT_ID`) must have
-   pressed Start on that bot once.
+1. ~~Revoke the exposed Telegram bot tokens~~ — done 16 December 2026. All four
+   tokens found in the git history are dead. Two of the bots had been taken over
+   through them (foreign webhook, advertising in the profile) and were reset.
+2. Site notices go through `@yes_callback_bot` (`TELEGRAM_BOT_TOKEN` in
+   `functions/.env`). Each recipient chat (`TELEGRAM_CHAT_ID`,
+   `TELEGRAM_FEEDBACK_CHAT_ID`) must have pressed Start in that bot. If notices
+   stop, look for `Telegram API error` in the function logs.
 3. **Deploy functions and rules** (order matters — functions first, then the site):
    ```bash
    firebase deploy --only functions --project yes-english-center
