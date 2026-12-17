@@ -181,7 +181,7 @@ window.uploadImageFile = async function () {
   uploadBtn.disabled = true;
 
   try {
-    const storagePath = `writing-images/${testId}/task1/${file.name}`;
+    const storagePath = `writing-images/${testId}/task1/${Date.now()}_${file.name}`;
     const storageRef = ref(storage, storagePath);
     const uploadTask = uploadBytesResumable(storageRef, file);
 

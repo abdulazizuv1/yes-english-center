@@ -5,7 +5,7 @@
 // assignQuestionIds, except that it records which numbers belong to which
 // part (the bottom bar used to assume 13 / 13 / 14 for every test) and
 // starts from nothing each time instead of appending to a global list.
-import { normalizeReadingQuestions, gradeItems } from "../../engine/index.js?v=3.11";
+import { normalizeReadingQuestions, gradeItems } from "../../engine/index.js?v=3.12";
 
 export function numberQuestions(passages) {
   let counter = 1;
@@ -80,11 +80,6 @@ export function partOfQuestion(parts, qId) {
 export function answeredMap(itemsByPart, answers) {
   const map = {};
   const graded = gradeItems(itemsByPart.flat(), answers || {});
-  graded.rows.forEach((row) => {
-    const u = row.user;
-    map[row.id] =
-      u !== undefined && u !== null &&
-      (typeof u === "string" ? u.trim() !== "" : Array.isArray(u) ? u.length > 0 : true);
-  });
+  graded.rows.forEach((row) => { map[row.id] = row.answered; });
   return map;
 }

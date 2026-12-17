@@ -15,7 +15,9 @@ import {
   assignListeningNumbers,
   assignReadingNumbers,
   setupAuthorForms,
+  unknownHTML,
 } from "/pages/mock/engine/author.js";
+import { checkTest, allowSave } from "/pages/mock/engine/validate.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -118,7 +120,7 @@ function addListeningSection(wrap, section, i) {
   (section.content || []).forEach((item) => {
     const kind = detectKind(item, "listening");
     if (!kind) {
-      console.warn("Unknown listening item skipped in editor:", item);
+      container.insertAdjacentHTML("beforeend", unknownHTML(item));
       return;
     }
     container.insertAdjacentHTML("beforeend", editorHTML("listening", kind, `u${uid++}`, item));
@@ -148,7 +150,7 @@ function addReadingPassage(wrap, passage, i) {
   (passage.questions || []).forEach((q) => {
     const kind = detectKind(q, "reading");
     if (!kind) {
-      console.warn("Unknown reading question skipped in editor:", q);
+      container.insertAdjacentHTML("beforeend", unknownHTML(q));
       return;
     }
     container.insertAdjacentHTML("beforeend", editorHTML("reading", kind, `u${uid++}`, q));
@@ -243,6 +245,7 @@ async function saveTest() {
     alert(e.message);
     return;
   }
+  if (!allowSave(checkTest("fullmockTests", payload))) return;
   btn.disabled = true;
   status.textContent = "Saving…";
   try {

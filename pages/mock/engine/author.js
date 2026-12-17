@@ -19,7 +19,7 @@
 // normalize.js already reads everything emitted here.
 // ═══════════════════════════════════════════════════════════════════════
 
-import { mapAnswerMode } from "./normalize.js?v=3.11";
+import { mapAnswerMode } from "./normalize.js?v=3.12";
 
 const esc = (s) =>
   String(s ?? "")
@@ -169,7 +169,7 @@ export function editorHTML(target, kind, uid, prefill = null) {
     case "text":
     case "subheading":
       return wrap(kind, uid, `${header(kind)}${giField(gi)}
-        <input type="text" class="au-value form-input" placeholder="${kind === "text" ? "Text line" : "Subheading text"}" value="${esc(p.value ?? p.text ?? p.title ?? "")}">`);
+        <textarea class="au-value form-input" rows="2" placeholder="${kind === "text" ? "Text line" : "Subheading text"}">${esc(p.value ?? p.text ?? p.title ?? "")}</textarea>`);
 
     case "text-question":
       return wrap(kind, uid, `${header(kind)}${giField(gi)}
@@ -180,7 +180,7 @@ export function editorHTML(target, kind, uid, prefill = null) {
     case "gap-fill": {
       const answer = target === "listening" ? p.correctAnswer : Array.isArray(p.answer) ? p.answer.join(", ") : p.answer;
       return wrap(kind, uid, `${header(kind)}${giField(gi)}
-        <input type="text" class="au-text form-input" placeholder="Question text (use _____ for the gap)" value="${esc(p.text ?? p.question ?? "")}">
+        <textarea class="au-text form-input" rows="2" placeholder="Question text (use _____ for the gap)">${esc(p.text ?? p.question ?? "")}</textarea>
         <input type="text" class="au-postfix form-input" placeholder="Postfix (optional)" value="${esc(p.postfix || "")}">
         <input type="text" class="au-answer form-input" placeholder="Correct answer — several variants via comma: holiday, holidays" value="${esc(answer || "")}">
         <input type="number" class="au-word-limit form-input" placeholder="Word limit (optional)" min="1" max="10" value="${esc(p.wordLimit || "")}">`);
@@ -221,6 +221,7 @@ export function editorHTML(target, kind, uid, prefill = null) {
     case "question-group": {
       const isMatching = p.groupType === "matching" || p.type === "matching";
       const opts = optsList(p.options);
+      const line = p.instructions || (p.type === "matching" ? p.title : "") || "";
       const subs = (p.questions || []).map((q) => ({
         text: q.text || q.question || "",
         answer: q.correctAnswer ?? q.correct ?? q.answer ?? "",
@@ -235,6 +236,7 @@ export function editorHTML(target, kind, uid, prefill = null) {
           <option value="matching" ${isMatching ? "selected" : ""}>Matching</option>
         </select>
         <input type="text" class="au-stem form-input" placeholder="Group question / stem" value="${esc(p.text || "")}">
+        ${line ? `<input type="text" class="au-instructions form-input" placeholder="Line under the question (optional)" value="${esc(line)}">` : ""}
         <div class="au-options">${optionRows(opts)}</div>
         ${addRowBtn("option", "Add option")}
         <div class="au-ms-only" style="${isMatching ? "display:none" : ""}">
@@ -400,21 +402,61 @@ export function editorHTML(target, kind, uid, prefill = null) {
   }
 }
 
+// A saved item none of the forms understands. It stays visible and stops the
+// save (collectEditor fails on it): skipping it would delete the question.
+export function unknownHTML(item) {
+  return `<div class="au-item" data-au-kind="unknown">
+    <p style="color:#b91c1c"><strong>This question cannot be edited here</strong> (type "${esc(item?.type)}"). Saving would delete it.</p>
+    <button type="button" class="au-remove" onclick="this.closest('.au-item').remove()">Delete the question</button>
+  </div>`;
+}
+
 /* ─────────────────────────── collectors ─────────────────────────── */
 
 const val = (el, sel) => el.querySelector(sel)?.value?.trim() ?? "";
 
-function collectOptionRows(el, asObject) {
+// "(D", "E)", "iv.", a Russian "С" → the letter that was meant
+const letterOf = (value) =>
+  latinizeLetter(String(value || "").replace(/[^\p{L}\p{N}]+/gu, "").toUpperCase());
+
+// "(D, E)", "D/E", "D E" → ["D", "E"]
+const lettersOf = (value) =>
+  String(value || "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((a) => latinizeLetter(a.toUpperCase()));
+
+// What was typed into the small letter box → { label, text }. People also put
+// "Paragraph A" or the whole option ("A Giulio Tononi") there.
+export function tidyOption(rawLabel, rawText) {
+  const label = String(rawLabel || "").trim();
+  const text = String(rawText || "").trim();
+  const roman = /^[ivx]{1,5}$/;
+  const bare = label.replace(/^[\s(.]+|[\s).:]+$/g, "");
+  if (/^\p{L}$/u.test(bare)) return { label: latinizeLetter(bare.toUpperCase()), text };
+  if (roman.test(bare)) return { label: bare, text };
+  const named = bare.match(/^(?:paragraph|section|option)\s+(\p{L})$/iu);
+  if (named) return { label: latinizeLetter(named[1].toUpperCase()), text: text || bare };
+  const whole = text ? null : bare.match(/^([A-Z])(?:\s+|[.):]\s*)(\S.*)$/);
+  return whole ? { label: whole[1], text: whole[2] } : { label: bare, text };
+}
+
+// "II" → the option's own spelling of it ("ii"), or undefined
+const labelIn = (options, letter) =>
+  (Array.isArray(options) ? options.map((o) => o.label) : Object.keys(options)).find((l) => l.toUpperCase() === letter);
+
+function collectOptionRows(el, asObject, fail) {
   const list = [];
   el.querySelectorAll(".au-options .au-opt-row").forEach((row) => {
-    const label = row.querySelector(".au-opt-label")?.value?.trim();
-    const text = row.querySelector(".au-opt-text")?.value?.trim() ?? "";
-    if (label) list.push({ label, text });
+    const { label, text } = tidyOption(row.querySelector(".au-opt-label")?.value, row.querySelector(".au-opt-text")?.value);
+    if (!label && !text) return;
+    if (!label) fail(`the option "${text}" has no letter.`);
+    if (list.some((o) => o.label === label)) fail(`the option ${label} is there twice.`);
+    list.push({ label, text });
   });
+  // i, ii, iii, iv, v: a lone "i" or "v" belongs to the numerals, not to the letters
+  if (list.some((o) => /^[ivx]{2,}$/.test(o.label))) {
+    list.forEach((o) => { if (/^[IVX]$/.test(o.label)) o.label = o.label.toLowerCase(); });
+  }
   if (!asObject) return list;
-  const obj = {};
-  list.forEach((o) => (obj[o.label] = o.text));
-  return obj;
+  return Object.fromEntries(list.map((o) => [o.label, o.text]));
 }
 
 // element (rendered by editorHTML) → legacy-compatible JSON item.
@@ -466,14 +508,14 @@ export function collectEditor(el, target, positionLabel = "") {
 
     case "multiple-choice": {
       const text = need(val(el, ".au-text"), "question text");
-      const answer = latinizeLetter(need(val(el, ".au-answer"), "correct letter").toUpperCase());
+      const answer = letterOf(need(val(el, ".au-answer"), "correct letter"));
       if (target === "listening") {
-        const options = collectOptionRows(el, true);
+        const options = collectOptionRows(el, true, fail);
         if (!Object.keys(options).length) fail("options are required.");
-        if (!options[answer]) fail(`correct letter "${answer}" is not among the options.`);
+        if (!(answer in options)) fail(`correct letter "${answer}" is not among the options.`);
         return { type: "question", format: "multiple-choice", groupInstruction: gi, text, options, correctAnswer: answer };
       }
-      const options = collectOptionRows(el, false);
+      const options = collectOptionRows(el, false, fail);
       if (!options.length) fail("options are required.");
       if (!options.some((o) => o.label === answer)) fail(`correct letter "${answer}" is not among the options.`);
       return { type: "multiple-choice", groupInstruction: gi, question: text, options, answer };
@@ -492,47 +534,44 @@ export function collectEditor(el, target, positionLabel = "") {
     case "paragraph-matching":
     case "match-person":
     case "match-purpose": {
-      const options = collectOptionRows(el, false);
+      const options = collectOptionRows(el, false, fail);
       if (!options.length) fail("options are required.");
-      const answer = latinizeLetter(need(val(el, ".au-answer"), "correct letter").toUpperCase());
-      if (!options.some((o) => o.label.toUpperCase() === answer)) {
-        // Older tests share one option list across a group and store a
-        // truncated copy per question — keep them editable.
-        console.warn(`${positionLabel}: answer "${answer}" is not among this question's options.`);
-      }
-      return { type: kind, groupInstruction: gi, question: need(val(el, ".au-text"), "question text"), options, answer };
+      const answer = letterOf(need(val(el, ".au-answer"), "correct letter"));
+      if (!labelIn(options, answer)) fail(`correct letter "${answer}" is not among the options.`);
+      return { type: kind, groupInstruction: gi, question: need(val(el, ".au-text"), "question text"), options, answer: labelIn(options, answer) };
     }
 
     case "question-group": {
       const groupType = el.querySelector(".au-group-type")?.value || "multi-select";
-      const options = collectOptionRows(el, true);
+      const options = collectOptionRows(el, true, fail);
       if (!Object.keys(options).length) fail("options are required.");
       const stem = val(el, ".au-stem");
+      const line = val(el, ".au-instructions");
+      const instructions = line ? { instructions: line } : {};
       if (groupType === "matching") {
         const questions = [];
         el.querySelectorAll(".au-subs .au-sub-row").forEach((row) => {
           const text = row.querySelector(".au-sub-text")?.value?.trim();
-          const answer = latinizeLetter(row.querySelector(".au-sub-answer")?.value?.trim()?.toUpperCase() || "");
+          const answer = letterOf(row.querySelector(".au-sub-answer")?.value);
           if (!text && !answer) return;
           if (!text || !answer) fail("every matching row needs both a question and an answer.");
-          if (!options[answer]) {
-            console.warn(`${positionLabel}: matching answer "${answer}" is not among the option letters.`);
-          }
-          questions.push({ text, correctAnswer: answer });
+          if (!labelIn(options, answer)) fail(`the answer "${answer}" is not among the options.`);
+          questions.push({ text, correctAnswer: labelIn(options, answer) });
         });
         if (!questions.length) fail("at least one matching question is required.");
-        return { type: "question-group", groupType: "matching", groupInstruction: gi, text: stem, options, questions };
+        return { type: "question-group", groupType: "matching", groupInstruction: gi, text: stem, ...instructions, options, questions };
       }
-      const letters = need(val(el, ".au-ms-answers"), "correct letters")
-        .split(",").map((a) => latinizeLetter(a.trim().toUpperCase())).filter(Boolean);
+      const letters = lettersOf(need(val(el, ".au-ms-answers"), "correct letters"));
       if (!letters.length) fail("at least one correct letter is required.");
       letters.forEach((a) => {
-        if (!options[a]) console.warn(`${positionLabel}: correct letter "${a}" is not among the options.`);
+        if (!labelIn(options, a)) fail(`correct letter "${a}" is not among the options.`);
       });
+      if (new Set(letters).size !== letters.length) fail("the same correct letter is written twice.");
+      if (!gi) need(stem, "group question"); // some older tests ask it in the instruction
       return {
         type: "question-group", groupType: "multi-select", groupInstruction: gi,
-        text: need(stem, "group question"), options,
-        questions: letters.map((ans) => ({ correctAnswer: ans })),
+        text: stem, ...instructions, options,
+        questions: letters.map((ans) => ({ correctAnswer: labelIn(options, ans) })),
       };
     }
 
@@ -601,7 +640,7 @@ export function collectEditor(el, target, positionLabel = "") {
       const slots = [];
       el.querySelectorAll(".au-dd-slots .au-sub-row").forEach((row, i) => {
         const label = row.querySelector(".au-slot-label")?.value?.trim() ?? "";
-        const correctId = latinizeLetter(row.querySelector(".au-slot-correct")?.value?.trim()?.toUpperCase() || "");
+        const correctId = letterOf(row.querySelector(".au-slot-correct")?.value);
         if (!label && !correctId) return;
         if (!correctId) fail(`slot ${i + 1} has no correct card.`);
         if (!items.some((it) => it.id === correctId)) fail(`slot ${i + 1}: card "${correctId}" is not in the bank.`);
@@ -620,8 +659,7 @@ export function collectEditor(el, target, positionLabel = "") {
       const inlineText = need(val(el, ".au-inline-text"), "text with {0} gaps");
       const gapCount = (inlineText.match(/\{(\d+)\}/g) || []).length;
       if (!gapCount) fail("no {0} gaps found in the text.");
-      const correct = need(val(el, ".au-inline-correct"), "correct cards list")
-        .split(",").map((a) => latinizeLetter(a.trim().toUpperCase())).filter(Boolean);
+      const correct = lettersOf(need(val(el, ".au-inline-correct"), "correct cards list"));
       if (correct.length !== gapCount) fail(`the text has ${gapCount} gaps but ${correct.length} correct cards are listed.`);
       correct.forEach((c) => {
         if (!items.some((it) => it.id === c)) fail(`correct card "${c}" is not in the bank.`);
@@ -635,7 +673,7 @@ export function collectEditor(el, target, positionLabel = "") {
 
     case "map-labelling": {
       const mode = val(el, ".au-map-mode") === "gap" ? "gap" : "labels";
-      const options = collectOptionRows(el, true);
+      const options = collectOptionRows(el, true, fail);
       if (mode === "labels" && !Object.keys(options).length) fail("location letters are required.");
       const questions = [];
       el.querySelectorAll(".au-subs .au-sub-row").forEach((row) => {
@@ -647,9 +685,9 @@ export function collectEditor(el, target, positionLabel = "") {
           questions.push({ text, correctAnswer: typed });
           return;
         }
-        const answer = latinizeLetter(typed.toUpperCase());
-        if (!options[answer]) fail(`label letter "${answer}" is not among the locations.`);
-        questions.push({ text, correctAnswer: answer });
+        const answer = letterOf(typed);
+        if (!labelIn(options, answer)) fail(`label letter "${answer}" is not among the locations.`);
+        questions.push({ text, correctAnswer: labelIn(options, answer) });
       });
       if (!questions.length) fail("at least one label is required.");
       const item = {
@@ -664,14 +702,14 @@ export function collectEditor(el, target, positionLabel = "") {
     }
 
     default:
-      fail("unknown question kind.");
+      fail("this question cannot be edited here. Delete it or leave the test as it is.");
   }
 }
 
 function collectDdItems(el, fail) {
   const items = [];
   el.querySelectorAll(".au-dd-items .au-opt-row").forEach((row) => {
-    const id = latinizeLetter(row.querySelector(".au-dd-id")?.value?.trim()?.toUpperCase() || "");
+    const id = letterOf(row.querySelector(".au-dd-id")?.value);
     const text = row.querySelector(".au-dd-text")?.value?.trim();
     if (!id && !text) return;
     if (!id || !text) fail("every card needs both a letter and a text.");

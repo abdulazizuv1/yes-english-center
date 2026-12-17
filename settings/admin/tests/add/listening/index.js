@@ -10,7 +10,6 @@ import {
   getFirestore,
   doc,
   getDoc,
-  setDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import {
   getStorage,
@@ -26,7 +25,8 @@ import {
   assignListeningNumbers,
   setupAuthorForms,
 } from "/pages/mock/engine/author.js";
-import { findNextTestSlot, slotLabel } from "/settings/admin/tests/shared/nextTestSlot.js";
+import { checkListening, allowSave, reportHTML } from "/pages/mock/engine/validate.js";
+import { createTest, findNextTestSlot, slotLabel } from "/settings/admin/tests/shared/nextTestSlot.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -91,7 +91,8 @@ async function getNextTestNumber() {
 }
 
 async function uploadAudioFile(file, testNumber, sectionNumber) {
-  const storagePath = `listening-audio/test-${testNumber}/part${sectionNumber}.mp3`;
+  // A new name every time: writing over a file kills the link saved in the test.
+  const storagePath = `listening-audio/test-${testNumber}/part${sectionNumber}-${Date.now()}.mp3`;
   const snapshot = await uploadBytes(ref(storage, storagePath), file);
   return getDownloadURL(snapshot.ref);
 }
@@ -321,7 +322,7 @@ window.previewTest = function () {
       const kinds = s.content.map((c) => c.type + (c.format ? `/${c.format}` : "")).join(", ");
       html += `<div class="preview-section"><h4>Section ${s.sectionNumber}: ${s.title}</h4><p>${kinds}</p></div>`;
     });
-    previewContent.innerHTML = html;
+    previewContent.innerHTML = html + reportHTML(checkListening(data.parts.sections));
   } catch (e) {
     previewContent.innerHTML = `<h3>Not ready yet</h3><p style="color:#b91c1c">${e.message}</p>`;
   }
@@ -357,6 +358,7 @@ async function handleFormSubmit(e) {
       }
     }
   }
+  if (!allowSave(checkListening(testData.parts.sections))) return;
 
   const submitBtn = document.getElementById("submitBtn");
   const submitText = document.getElementById("submitText");
@@ -382,7 +384,8 @@ async function handleFormSubmit(e) {
       section.audioUrl = audioUrls[section.sectionNumber];
     });
 
-    await setDoc(doc(db, "listeningTests", `test-${nextTestNumber}`), testData);
+    nextTestNumber = await createTest(db, "listeningTests", "resultsListening", nextTestNumber,
+      (n) => ({ ...testData, parts: { ...testData.parts, testId: `ielts-listening-${n}` } }));
 
     document.getElementById("successMessage").textContent = `Listening Test ${nextTestNumber} has been added successfully!`;
     document.getElementById("successModal").style.display = "flex";

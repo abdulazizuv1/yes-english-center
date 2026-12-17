@@ -17,7 +17,7 @@
 // Every row: { id, number, correct, status, userDisplay, expectedDisplay }
 // status is "correct" | "incorrect" | "unanswered" — what the pages colour.
 // ═══════════════════════════════════════════════════════════════════════
-import { gradeItem, splitAnswerVariants, textAnswerCorrect } from "./grade.js?v=3.11";
+import { gradeItem, splitAnswerVariants, textAnswerCorrect } from "./grade.js?v=3.12";
 
 /** For text that goes into innerHTML: answers are whatever the student typed. */
 export const esc = (v) =>
@@ -154,6 +154,23 @@ export function reviewFromStored(answers, correctAnswers) {
     });
   });
   return sortByNumber(rows);
+}
+
+/**
+ * The review of a saved result: right and wrong come from the keys saved
+ * with it, the question text and the option labels from the test. A test
+ * edited after the sitting may ask something else under the same number,
+ * so a question lends its words only where its key is still the saved one.
+ */
+export function reviewSitting(items, answers, correctAnswers) {
+  const stored = reviewFromStored(answers, correctAnswers);
+  const same = (a, b) => [a, b].map((k) => formatExpected(k).toLowerCase()).reduce((x, y) => x === y);
+  const asked = new Map(reviewRows(items, answers).map((r) => [r.number, r]));
+  return stored.map((row) => {
+    const now = asked.get(row.number);
+    if (!now || !same(now.expected, row.expected)) return row;
+    return { ...row, kind: now.kind, userDisplay: now.userDisplay, expectedDisplay: now.expectedDisplay, questionText: now.questionText };
+  });
 }
 
 function sortByNumber(rows) {

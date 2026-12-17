@@ -10,7 +10,6 @@ import {
   getFirestore,
   doc,
   getDoc,
-  setDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig } from "/config.js";
 import {
@@ -22,7 +21,8 @@ import {
 } from "/pages/mock/engine/author.js";
 import { normalizeReadingQuestions } from "/pages/mock/engine/normalize.js";
 import { gradeItems } from "/pages/mock/engine/grade.js";
-import { findNextTestSlot, slotLabel } from "/settings/admin/tests/shared/nextTestSlot.js";
+import { checkReading, allowSave, reportHTML } from "/pages/mock/engine/validate.js";
+import { createTest, findNextTestSlot, slotLabel } from "/settings/admin/tests/shared/nextTestSlot.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -218,7 +218,7 @@ window.previewTest = function () {
       const kinds = p.questions.map((q) => q.type + (q.groupType ? `/${q.groupType}` : "")).join(", ");
       html += `<div class="preview-section"><h4>Passage ${i + 1}: ${p.title}</h4><p>${kinds}</p></div>`;
     });
-    previewContent.innerHTML = html;
+    previewContent.innerHTML = html + reportHTML(checkReading(data.passages));
   } catch (e) {
     previewContent.innerHTML = `<h3>Not ready yet</h3><p style="color:#b91c1c">${e.message}</p>`;
   }
@@ -239,6 +239,7 @@ async function handleFormSubmit(e) {
     alert(err.message);
     return;
   }
+  if (!allowSave(checkReading(testData.passages))) return;
 
   const submitBtn = document.getElementById("submitBtn");
   const submitText = document.getElementById("submitText");
@@ -248,7 +249,8 @@ async function handleFormSubmit(e) {
   loader.style.display = "inline-block";
 
   try {
-    await setDoc(doc(db, "readingTests", `test-${nextTestNumber}`), testData);
+    nextTestNumber = await createTest(db, "readingTests", "resultsReading", nextTestNumber,
+      (n) => ({ ...testData, testId: `test-${n}` }));
 
     document.getElementById("successMessage").textContent = `Reading Test ${nextTestNumber} has been added successfully!`;
     document.getElementById("successModal").style.display = "flex";

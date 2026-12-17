@@ -21,7 +21,9 @@ import {
   collectAll,
   assignReadingNumbers,
   setupAuthorForms,
+  unknownHTML,
 } from "/pages/mock/engine/author.js";
+import { checkReading, allowSave } from "/pages/mock/engine/validate.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -148,7 +150,7 @@ function addPassageComponent(passageData = null) {
   (passageData?.questions || []).forEach((q) => {
     const kind = detectKind(q, "reading");
     if (!kind) {
-      console.warn("Unknown reading question skipped in editor:", q);
+      container.insertAdjacentHTML("beforeend", unknownHTML(q));
       return;
     }
     container.insertAdjacentHTML("beforeend", editorHTML("reading", kind, `u${uid++}`, q));
@@ -209,7 +211,7 @@ function collectTestData() {
 
 window.saveTest = function () {
   try {
-    collectTestData(); // validate first
+    if (!allowSave(checkReading(collectTestData().passages))) return;
     document.getElementById("saveModal").style.display = "flex";
   } catch (e) {
     alert(e.message);

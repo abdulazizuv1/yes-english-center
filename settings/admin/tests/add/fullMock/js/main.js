@@ -6,6 +6,7 @@ import './modules/utils.js';
 import { initListeningUI, collectListeningData } from './modules/listening.js';
 import { initReadingUI, collectReadingData } from './modules/reading.js';
 import { initWritingUI, collectWritingData } from './modules/writing.js';
+import { checkTest, allowSave } from '/pages/mock/engine/validate.js';
 
 let currentStepIndex = 0;
 const steps = ['step-info', 'step-listening', 'step-reading', 'step-writing', 'step-review'];
@@ -51,6 +52,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     } catch(err) {
         console.error("Initialization Failed", err);
+        alert("This page did not load completely. Check the internet connection and reload it before adding a test.");
     }
 });
 
@@ -182,6 +184,7 @@ async function generateReviewData() {
 async function handleSave() {
     if(!fullMockDataCache) return;
     
+    if (!allowSave(checkTest('fullmockTests', fullMockDataCache))) return;
     if(!confirm("Are you sure you want to save this test? Large audio files may take a minute to upload.")) return;
 
     const overlay = document.getElementById('loadingOverlay');

@@ -7,7 +7,7 @@ import {
   repairListeningIds,
   normalizeListeningSection,
   gradeItems,
-} from "../../engine/index.js?v=3.11";
+} from "../../engine/index.js?v=3.12";
 
 /** Engine items and the question numbers of every part. */
 export function buildParts(sections) {
@@ -58,11 +58,6 @@ export function partOfQuestion(parts, qId) {
 export function answeredMap(itemsByPart, answers) {
   const map = {};
   const graded = gradeItems(itemsByPart.flat(), answers || {});
-  graded.rows.forEach((row) => {
-    const u = row.user;
-    map[row.id] =
-      u !== undefined && u !== null &&
-      (typeof u === "string" ? u.trim() !== "" : Array.isArray(u) ? u.length > 0 : true);
-  });
+  graded.rows.forEach((row) => { map[row.id] = row.answered; });
   return map;
 }

@@ -5,9 +5,9 @@
 // offsets painted onto whatever the engine has just drawn, so nothing the
 // student can answer is ever replaced. This file only wires that system
 // to this page's session.
-import { listeningState } from "./state.js?v=3.11";
-import { saveSession } from "./session.js?v=3.11";
-import { paintMarks, initMarks as initSharedMarks } from "../../engine/marks.js?v=3.11";
+import { listeningState } from "./state.js?v=3.12";
+import { saveSession } from "./session.js?v=3.12";
+import { paintMarks, initMarks as initSharedMarks } from "../../engine/marks.js?v=3.12";
 
 /** Paints every saved mark for this part onto the page. */
 export function paintPart(part, zones) {

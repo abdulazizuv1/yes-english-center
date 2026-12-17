@@ -13,7 +13,9 @@ import {
   collectAll,
   assignListeningNumbers,
   setupAuthorForms,
+  unknownHTML,
 } from "/pages/mock/engine/author.js";
+import { checkListening, allowSave, reportHTML } from "/pages/mock/engine/validate.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -55,7 +57,8 @@ async function checkAdminAccess() {
 }
 
 async function uploadAudioFile(file, testNumber, sectionNumber) {
-  const storagePath = `listening-audio/test-${testNumber}/part${sectionNumber}.mp3`;
+  // A new name every time: writing over a file kills the link saved in the test.
+  const storagePath = `listening-audio/test-${testNumber}/part${sectionNumber}-${Date.now()}.mp3`;
   const snapshot = await uploadBytes(ref(storage, storagePath), file);
   return getDownloadURL(snapshot.ref);
 }
@@ -200,7 +203,7 @@ function addSectionComponent(sectionData = null) {
   (sectionData?.content || []).forEach((item) => {
     const kind = detectKind(item, "listening");
     if (!kind) {
-      console.warn("Unknown listening item skipped in editor:", item);
+      container.insertAdjacentHTML("beforeend", unknownHTML(item));
       return;
     }
     container.insertAdjacentHTML("beforeend", editorHTML("listening", kind, `u${uid++}`, item));
@@ -329,7 +332,7 @@ window.previewTest = function () {
       const kinds = s.content.map((c) => c.type + (c.format ? `/${c.format}` : "")).join(", ");
       html += `<div class="preview-section"><h4>Section ${s.sectionNumber}: ${s.title}</h4><p>${kinds}</p></div>`;
     });
-    previewContent.innerHTML = html;
+    previewContent.innerHTML = html + reportHTML(checkListening(data.parts.sections));
   } catch (e) {
     previewContent.innerHTML = `<h3>Not ready yet</h3><p style="color:#b91c1c">${e.message}</p>`;
   }
@@ -344,7 +347,7 @@ window.closePreview = function () {
 function handleFormSubmit(e) {
   e.preventDefault();
   try {
-    collectTestData(); // validate before showing the confirm modal
+    if (!allowSave(checkListening(collectTestData().parts.sections))) return;
     document.getElementById("confirmationModal").style.display = "flex";
   } catch (err) {
     alert(err.message);

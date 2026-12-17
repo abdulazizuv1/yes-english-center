@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.11";
+import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.12";
 
 
 const app = initializeApp(firebaseConfig);
@@ -17,8 +17,12 @@ const db = getFirestore(app);
 
 let resultData = null;
 
+// a part with fewer than 40 questions is scaled up, as on the dashboard
+const outOf40 = (marks, total) => Math.round((marks / (total || 40)) * 40);
+
 // Convert listening score to IELTS band
-function convertListeningToIELTS(score) {
+function convertListeningToIELTS(marks, total) {
+  const score = outOf40(marks, total);
   if (score >= 39) return 9.0;
   if (score >= 37) return 8.5;
   if (score >= 35) return 8.0;
@@ -34,7 +38,8 @@ function convertListeningToIELTS(score) {
 }
 
 // Convert reading score to IELTS band
-function convertReadingToIELTS(score) {
+function convertReadingToIELTS(marks, total) {
+  const score = outOf40(marks, total);
   if (score >= 39) return 9.0;
   if (score >= 37) return 8.5;
   if (score >= 35) return 8.0;
@@ -112,12 +117,12 @@ function updateResultDisplay() {
   // Calculate scores - separate listening and reading
   const listeningScore = resultData.listeningScore || 0;
   const readingScore = resultData.readingScore || 0;
-  const listeningTotal = 40;
-  const readingTotal = 40;
+  const listeningTotal = resultData.listeningTotal || 40;
+  const readingTotal = resultData.readingTotal || 40;
 
   // Convert to IELTS bands
-  const listeningBand = convertListeningToIELTS(listeningScore);
-  const readingBand = convertReadingToIELTS(readingScore);
+  const listeningBand = convertListeningToIELTS(listeningScore, listeningTotal);
+  const readingBand = convertReadingToIELTS(readingScore, readingTotal);
   
   // The average of the two marked parts, to the nearest half band (quarters go
   // up, as in IELTS). Writing is not marked here, so it is not called "overall".

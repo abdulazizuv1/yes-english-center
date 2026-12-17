@@ -10,7 +10,6 @@ import {
   getDoc,
   getDocs,
   addDoc,
-  setDoc,
   query,
   orderBy,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -21,7 +20,7 @@ import {
   getDownloadURL,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { firebaseConfig } from "/config.js";
-import { findNextTestSlot, slotLabel } from "/settings/admin/tests/shared/nextTestSlot.js";
+import { createTest, findNextTestSlot, slotLabel } from "/settings/admin/tests/shared/nextTestSlot.js";
 
 
 const app = initializeApp(firebaseConfig);
@@ -195,10 +194,8 @@ async function handleFormSubmit(e) {
     };
 
 
-    // Save to Firestore
-    // Save to Firestore with specific document ID
-    const docId = `test-${nextTestNumber}`;
-    await setDoc(doc(db, "writingTests", docId), testData);
+    nextTestNumber = await createTest(db, "writingTests", "resultsWriting", nextTestNumber,
+      (n) => ({ ...testData, testId: `test-${n}` }));
 
     // Show success message
     const successModal = document.getElementById("successModal");

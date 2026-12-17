@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { esc, reviewFromStored, reviewSummary, scoreNotice } from "./engine/index.js?v=3.11";
+import { esc, reviewFromStored, reviewSummary, scoreNotice } from "./engine/index.js?v=3.12";
 
 
 const app = initializeApp(firebaseConfig);
@@ -261,7 +261,9 @@ function highlightBand(selector) {
   }
 }
 
-function convertToIELTS(score, total) {
+function convertToIELTS(marks, total) {
+  // a test with fewer than 40 questions is scaled up, as on the dashboard
+  const score = Math.round((marks / (total || 40)) * 40);
   if (score >= 39) return "9.0";
   if (score >= 37) return "8.5";
   if (score >= 35) return "8.0";

@@ -6,10 +6,10 @@
 // chosen. After that the page only adds highlight wrappers around text; it
 // never swaps the questions for a stored copy of their HTML (that is what
 // lost answers on the old page).
-import { listeningState } from "./state.js?v=3.11";
-import { engineCtx } from "./engineCtx.js?v=3.11";
-import { normalizeListeningItem, renderItem } from "../../engine/index.js?v=3.11";
-import { paintPart } from "./marks.js?v=3.11";
+import { listeningState } from "./state.js?v=3.12";
+import { engineCtx } from "./engineCtx.js?v=3.12";
+import { normalizeListeningItem, renderItem } from "../../engine/index.js?v=3.12";
+import { paintPart } from "./marks.js?v=3.12";
 
 const esc = (s) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

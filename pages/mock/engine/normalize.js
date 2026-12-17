@@ -328,6 +328,21 @@ export function normalizeReadingQuestions(questions) {
         return;
       }
       case "question-group": {
+        if (q.groupType === "matching") {
+          out.push({
+            kind: "match-group",
+            groupId: q.questionId || null,
+            stem: q.text || "", heading: q.instructions || "",
+            options: optionList(q.options),
+            rows: (q.questions || []).map((r) => ({
+              id: r.qId, number: numberOf(r.qId),
+              text: r.text || r.question || "",
+              answerKey: answerKey(r.correctAnswer ?? r.answer),
+            })),
+            instruction, raw: q,
+          });
+          return;
+        }
         const subs = (q.questions || []).map((s) => ({ id: s.qId, answerKey: answerKey(s.correctAnswer ?? s.answer) }));
         out.push({
           kind: "multi-select",

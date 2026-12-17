@@ -15,7 +15,9 @@
 // ═══════════════════════════════════════════════════════════════════════
 import {
   collection,
+  doc,
   getDocs,
+  runTransaction,
   query,
   where,
   limit,
@@ -71,6 +73,28 @@ async function slotHasHistory(db, resultCollection, testId) {
     console.warn(`Could not check ${resultCollection} for ${testId}; treating the slot as taken.`, err);
     return true;
   }
+}
+
+/**
+ * Saves a NEW test. Never writes over an existing one: if the number was
+ * taken in the meantime (another admin, or a second test added without a
+ * reload) the next free number is used.
+ * @param {(number:number) => object} build  the document for that number
+ * @returns {Promise<number>} the number it was saved under
+ */
+export async function createTest(db, testCollection, resultCollection, number, build) {
+  let n = number >= 1 ? number : (await findNextTestSlot(db, testCollection, resultCollection)).number;
+  for (let tries = 0; tries < 5; tries++) {
+    const ref = doc(db, testCollection, `test-${n}`);
+    const created = await runTransaction(db, async (tx) => {
+      if ((await tx.get(ref)).exists()) return false;
+      tx.set(ref, build(n));
+      return true;
+    });
+    if (created) return n;
+    n = (await findNextTestSlot(db, testCollection, resultCollection)).number;
+  }
+  throw new Error("could not find a free test number. Please try again.");
 }
 
 /** Badge text for the admin: makes a reused number obvious. */

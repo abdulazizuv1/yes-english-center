@@ -10,7 +10,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  setDoc,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import {
   getStorage,
@@ -19,7 +18,7 @@ import {
   getDownloadURL,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { firebaseConfig } from "/config.js";
-import { findNextTestSlot } from "/settings/admin/tests/shared/nextTestSlot.js";
+import { createTest, findNextTestSlot } from "/settings/admin/tests/shared/nextTestSlot.js";
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -61,14 +60,9 @@ export async function checkAdminAccess() {
 
 // Get the next Full Mock Test number
 export async function getNextFullMockTestNumber() {
-  try {
-    // Fills a hole left by a deleted test when no results reference it
-    const slot = await findNextTestSlot(db, "fullmockTests", "resultFullmock");
-    return slot.number;
-  } catch (error) {
-    console.error("Error getting next mock test number:", error);
-    return 1;
-  }
+  // Fills a hole left by a deleted test when no results reference it
+  const slot = await findNextTestSlot(db, "fullmockTests", "resultFullmock");
+  return slot.number;
 }
 
 // Upload file helper
@@ -86,9 +80,17 @@ export async function uploadFile(file, path) {
 // Save Full Mock Test
 export async function saveFullMockTest(testData, testId) {
     try {
-        const testRef = doc(db, "fullmockTests", testId);
-        await setDoc(testRef, testData);
-        return true;
+        const number = Number(testId.replace(/\D/g, ""));
+        return await createTest(db, "fullmockTests", "resultFullmock", number, (n) => {
+            const id = `test-${n}`;
+            return {
+                ...testData,
+                testId: id,
+                stages: testData.stages.map((s) => (s.id === "writing"
+                    ? { ...s, tasks: (s.tasks || []).map((t) => ({ ...t, testId: id })) }
+                    : s)),
+            };
+        });
     } catch(err) {
         console.error("Failed to save full mock test details", err);
         throw err;

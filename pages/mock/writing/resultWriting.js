@@ -20,7 +20,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 import { firebaseConfig } from "/config.js";
-import { startAiWait } from "./aiWait.js?v=3.11";
+import { startAiWait } from "./aiWait.js?v=3.12";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);

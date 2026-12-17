@@ -14,10 +14,11 @@ import {
   normalizeListeningSection,
   esc,
   reviewRows,
+  reviewSitting,
   reviewFromStored,
   reviewSummary,
   scoreNotice,
-} from "../engine/index.js?v=3.11";
+} from "../engine/index.js?v=3.12";
 
 
 const app = initializeApp(firebaseConfig);
@@ -145,7 +146,10 @@ async function renderResult(data) {
     let rows;
     const testStructure = await loadTestStructure(data.testId).catch(() => null);
     const items = testStructure ? itemsForTest(testStructure) : [];
-    if (items.length) {
+    const hasKeys = Object.keys(data.correctAnswers || {}).length > 0;
+    if (items.length && hasKeys) {
+      rows = reviewSitting(items, data.answers || {}, data.correctAnswers);
+    } else if (items.length) {
       rows = reviewRows(items, data.answers || {});
     } else {
       console.warn(`Test ${data.testId} unavailable — reviewing from the saved answer keys.`);
@@ -429,7 +433,9 @@ function highlightBand(selector) {
 
 
 
-function convertToIELTS(score, total) {
+function convertToIELTS(marks, total) {
+  // a test with fewer than 40 questions is scaled up, as on the dashboard
+  const score = Math.round((marks / (total || 40)) * 40);
   if (score >= 39) return "9.0";
   if (score >= 37) return "8.5";
   if (score >= 35) return "8.0";

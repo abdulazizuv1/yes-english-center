@@ -6,15 +6,15 @@
 // result id, so sending twice can never create two results (the old page
 // added a new result on every attempt to send), and a second send after a
 // silent success is recognised as already done.
-import { listeningState } from "./state.js?v=3.11";
-import { saveSession, clearSession } from "./session.js?v=3.11";
-import { gradeItems } from "../../engine/index.js?v=3.11";
-import { answeredMap } from "./questions.js?v=3.11";
-import { forgetAll } from "./audioStore.js?v=3.11";
+import { listeningState } from "./state.js?v=3.12";
+import { saveSession, clearSession } from "./session.js?v=3.12";
+import { gradeItems } from "../../engine/index.js?v=3.12";
+import { answeredMap } from "./questions.js?v=3.12";
+import { forgetAll } from "./audioStore.js?v=3.12";
 
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.11";
+} from "../../engine/account.js?v=3.12";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;

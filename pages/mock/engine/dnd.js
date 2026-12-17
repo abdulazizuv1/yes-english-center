@@ -19,7 +19,7 @@
 // edge is only ever a drag. Each card's highlights are saved against the
 // card (marks.js), so they go wherever it goes.
 // ═══════════════════════════════════════════════════════════════════════
-import { CARDS_REDRAWN } from "./marks.js?v=3.11";
+import { CARDS_REDRAWN } from "./marks.js?v=3.12";
 
 const CARD = ".dd-item, .dd-placed-item";
 const PICK_UP_PX = 4;       // a press on the card's edge: movement before it lifts
