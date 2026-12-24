@@ -20,23 +20,6 @@ function fmtDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
-// Same raw-score → band table the dashboard uses (useResults.js)
-export function bandFromScore(score, total) {
-  const n = Math.round((score / (total || 40)) * 40);
-  if (n >= 39) return 9.0;
-  if (n >= 37) return 8.5;
-  if (n >= 35) return 8.0;
-  if (n >= 33) return 7.5;
-  if (n >= 30) return 7.0;
-  if (n >= 27) return 6.5;
-  if (n >= 23) return 6.0;
-  if (n >= 19) return 5.5;
-  if (n >= 15) return 5.0;
-  if (n >= 13) return 4.5;
-  if (n >= 10) return 4.0;
-  return 3.5;
-}
-
 export function clampBand(value) {
   const n = Math.round(parseFloat(value) * 2) / 2;
   if (Number.isNaN(n)) return null;
@@ -109,7 +92,7 @@ export function fallbackWeights(skillStats, currentBands, targetBand) {
   return {
     reading: weightFor(currentBands.reading, skillStats?.reading?.avgBand),
     listening: weightFor(currentBands.listening, skillStats?.listening?.avgBand),
-    writing: weightFor(currentBands.writing, null),
+    writing: weightFor(currentBands.writing, skillStats?.writing?.avgBand),
     speaking: weightFor(currentBands.speaking, null),
   };
 }

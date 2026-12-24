@@ -12,24 +12,23 @@
 // Opened with ?fullmock=<id> this is the last part of the full mock: the
 // tasks come from the full mock's document and the finished essays are
 // sent together with the listening and reading results (see full/flow.js).
-import { writingState } from "./state.js?v=3.12";
-import { loadSession, saveSession, saveOnLeave, sessionKey, TEST_DURATION_MS } from "./session.js?v=3.12";
-import { renderPart, countWords } from "./render.js?v=3.12";
-import { buildFooter, updateFooter } from "./nav.js?v=3.12";
-import { initMarks } from "./marks.js?v=3.12";
-import { startClock } from "./timer.js?v=3.12";
-import { createSubmitter, confirmFinish } from "./submit.js?v=3.12";
-import { initChrome, applySettings } from "./chrome.js?v=3.12";
-import { initClear } from "./clear.js?v=3.12";
-import { enterStage, writingData, partTestId, stageNumber, STAGES } from "../../full/flow.js?v=3.12";
-import { initLeave } from "../../engine/leave.js?v=3.12";
-import { startPresence } from "../../engine/presence.js?v=3.12";
+import { writingState } from "./state.js?v=3.13";
+import { loadSession, saveSession, saveOnLeave, savedSession, TEST_DURATION_MS } from "./session.js?v=3.13";
+import { renderPart, countWords } from "./render.js?v=3.13";
+import { buildFooter, updateFooter } from "./nav.js?v=3.13";
+import { initMarks } from "./marks.js?v=3.13";
+import { startClock } from "./timer.js?v=3.13";
+import { createSubmitter, confirmFinish } from "./submit.js?v=3.13";
+import { initChrome, applySettings } from "./chrome.js?v=3.13";
+import { initClear } from "./clear.js?v=3.13";
+import { enterStage, writingData, partTestId, stageNumber, STAGES } from "../../full/flow.js?v=3.13";
+import { openTest } from "../../engine/openTest.js?v=3.13";
+import { initLeave } from "../../engine/leave.js?v=3.13";
+import { startPresence } from "../../engine/presence.js?v=3.13";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
-const TEST_CACHE = (testId) => `ielts-writing:v2:test:${testId}`;
 const ROLE_CACHE = (uid) => `ielts-writing:v2:role:${uid}`;
-const LOAD_TIMEOUT_MS = 10000;
 const ROLE_TIMEOUT_MS = 5000;
 const SAVE_DELAY_MS = 400;
 
@@ -57,56 +56,6 @@ function showLoadError(message) {
   el.querySelector("p").textContent = message;
   el.hidden = false;
   document.body.classList.remove("loading");
-}
-
-function waitForPin(correctPin) {
-  return new Promise((resolve) => {
-    const modal = document.getElementById("pinModal");
-    const input = document.getElementById("pinInput");
-    const error = document.getElementById("pinError");
-    modal.hidden = false;
-    input.focus();
-    const attempt = () => {
-      if (input.value.trim() === String(correctPin)) {
-        modal.hidden = true;
-        resolve();
-      } else {
-        error.hidden = false;
-        input.value = "";
-        input.focus();
-      }
-    };
-    document.getElementById("pinConfirm").addEventListener("click", attempt);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") attempt(); });
-  });
-}
-
-function readCachedTest(testId) {
-  try { return JSON.parse(localStorage.getItem(TEST_CACHE(testId)) || "null"); } catch { return null; }
-}
-
-function cacheTest(testId, data) {
-  try { localStorage.setItem(TEST_CACHE(testId), JSON.stringify({ data, cachedAt: Date.now() })); } catch { /* optional */ }
-}
-
-async function fetchTest(deps, testId, hasSitting) {
-  const cached = readCachedTest(testId);
-  // mid-sitting, the copy on this computer wins: it opens with no internet,
-  // and the task cannot change under the student if someone edits it
-  if (hasSitting && cached?.data) return cached.data;
-  try {
-    const snap = await Promise.race([
-      deps.getDoc(deps.doc(deps.db, "writingTests", testId)),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), LOAD_TIMEOUT_MS)),
-    ]);
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    cacheTest(testId, data);
-    return data;
-  } catch (err) {
-    if (cached?.data) return cached.data;
-    throw err;
-  }
 }
 
 export async function initWritingTest(deps) {
@@ -159,7 +108,7 @@ export async function initWritingTest(deps) {
   if (fullmock) {
     let gate;
     try {
-      gate = await enterStage(deps, user.uid, fullmock, "writing");
+      gate = await enterStage(auth, user.uid, fullmock, "writing");
     } catch (err) {
       showLoadError(err?.code === "not-found"
         ? "This test could not be found."
@@ -167,7 +116,6 @@ export async function initWritingTest(deps) {
       return;
     }
     if (!gate) return;                      // on its way to the part the student is on
-    writingState.fullmockTest = gate.test;
     if (gate.sitting.finished) {
       // the whole full mock is submitted, maybe still waiting for internet
       document.body.classList.remove("loading");
@@ -177,11 +125,18 @@ export async function initWritingTest(deps) {
     data = writingData(gate.test);
   } else {
     writingState.isAdmin = await isAdminAccount(deps, user.uid);
-    let hadSitting = false;
-    try { hadSitting = !!localStorage.getItem(sessionKey(user.uid, writingState.testId)); } catch { /* no storage */ }
+    const saved = savedSession(user.uid, writingState.testId);
+    // a sitting already submitted (maybe still waiting for internet) resumes
+    // sending instead of reopening the answers
+    if (saved?.finished) {
+      loadSession(user.uid, writingState.testId);
+      document.body.classList.remove("loading");
+      submitter.send();
+      return;
+    }
     let raw;
     try {
-      raw = await fetchTest(deps, writingState.testId, hadSitting);
+      raw = await openTest(auth, { type: "writing", testId: writingState.testId, sitting: saved });
     } catch {
       showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
       return;
@@ -192,7 +147,6 @@ export async function initWritingTest(deps) {
     }
     // some tests keep their tasks one level down, under their own id
     data = raw[writingState.testId] || raw;
-    data.accessPin = raw.accessPin || data.accessPin;
   }
 
   if (!data.task1?.question && !data.task2?.question) {
@@ -209,20 +163,8 @@ export async function initWritingTest(deps) {
   const session = loadSession(user.uid, writingState.testId);
   if (session.part > 1) session.part = 0;
 
-  // a sitting already submitted (maybe still waiting for internet) resumes
-  // sending instead of reopening the answers
-  if (session.finished) {
-    document.body.classList.remove("loading");
-    submitter.send();
-    return;
-  }
-
-  if (!fullmock && data.accessPin && !session.pinOk) {
-    document.body.classList.remove("loading");
-    await waitForPin(data.accessPin);
-    session.pinOk = true;
-    saveSession();
-  }
+  session.pinOk = true;   // the server gives a test with a PIN only after the PIN
+  saveSession();
 
   start(session, submitter);
 }

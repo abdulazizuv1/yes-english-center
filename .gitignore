@@ -25,6 +25,9 @@ coverage
 # Dependency directories
 node_modules/
 functions/node_modules/
+
+# Copied from pages/mock before every functions deploy (functions/sync-mock.mjs)
+functions/mock/
 bower_components
 
 # Build output

@@ -25,7 +25,10 @@ Status of the July 2026 security cleanup, plus the actions that still need a hum
 | Any student could list all users' names and emails | Own profile only; lists are for staff |
 | Daily Plan bot linked to any account by its email | One-time link from the dashboard |
 | AI endpoints accepted documents of any size and fetched any image link | Size caps; only images from our own bucket |
-| Vulnerable packages in `functions/` (5 critical, 7 high) | Updated; 8 moderate remain, they need firebase-admin 14 |
+| Vulnerable packages in `functions/` (5 critical, 7 high, 8 moderate) | Updated, firebase-admin 14; `npm audit` finds none (23 December) |
+| Any signed-in student could read a test's answers and its PIN | Only staff read the test documents; the `mockTest` function hands a test out without them and checks the PIN itself, at most 10 wrong ones in 10 minutes |
+| A student could write their own score | `mockTest` marks the answers and writes Reading, Listening and full mock results; the rules refuse them from a browser |
+| The full mock's Telegram notice printed whatever scores it was sent | Read from the saved result |
 | Source folders served by the web server | `.htaccess` in `functions/`, `mock-tests/`, `docs/`, `.claude/`, `pages/dashboard/src/` |
 
 ## ⚠️ Actions required (cannot be done from code)
@@ -37,21 +40,24 @@ Status of the July 2026 security cleanup, plus the actions that still need a hum
    `functions/.env`). Each recipient chat (`TELEGRAM_CHAT_ID`,
    `TELEGRAM_FEEDBACK_CHAT_ID`) must have pressed Start in that bot. If notices
    stop, look for `Telegram API error` in the function logs.
-3. **Deploy functions and rules** (order matters — functions first, then the site):
+3. **Deploy order** when tests or their marking change: functions, then the site
+   (cPanel), then the rules, when nobody is in a test:
    ```bash
    firebase deploy --only functions --project yes-english-center
-   firebase deploy --only firestore --project yes-english-center
+   # cPanel: Update from Remote, Deploy HEAD Commit
+   firebase deploy --only firestore:rules --project yes-english-center
    ```
+   The rules must not go first: the previous version of the site reads the tests itself.
+4. **The GitHub repository is public**, and its history still holds the answer
+   keys of tests 1–10 (`mock-tests/data/`, removed later). Making it private
+   needs a deploy key for cPanel first, which pulls from it.
 
 ## 🔜 Known remaining weaknesses (by design of the current architecture)
 
-- **Client-side grading**: tests are scored in the browser and results written by the
-  client, so a motivated student can still forge their own score (but no longer
-  anyone else's). Real fix: a `submitTest` Cloud Function that grades server-side
-  and strips answers from the test payload sent to students.
-- **Signed-in students can read test answers** from the test documents (needed for
-  client-side grading — same root cause as above).
-- **`accessPin` is stored on the test document**, so any signed-in student can read
-  it. Real fix: move PINs to an admin-only collection checked by a Cloud Function.
+- **A student can hand in an empty test, read the answers in the review and sit
+  it again.** The empty attempt stays in their results, and staff see it.
+- **The time spent on a test** is measured by the page and could be changed.
+- **Essays** are written from the browser (they have no key): a student could
+  change the word count or the time, but not a band.
 - **Realtime Database rules** (AI rate-limit counters) are not versioned here.
   Checked in December 2026: a student reads only their own counter, nobody writes.

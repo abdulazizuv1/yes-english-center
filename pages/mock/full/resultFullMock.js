@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig } from "/config.js";
-import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.12";
+import { esc, reviewFromStored, scoreNotice } from "../engine/index.js?v=3.13";
 
 
 const app = initializeApp(firebaseConfig);

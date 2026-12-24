@@ -9,16 +9,18 @@
 //
 // Inside the full mock this is the last part: what waits to be sent is the
 // whole sitting's result (all three parts), kept in the full mock's sitting.
-import { writingState } from "./state.js?v=3.12";
-import { saveSession, clearSession, TEST_DURATION_MS } from "./session.js?v=3.12";
-import { countWords, PARTS } from "./render.js?v=3.12";
+import { writingState } from "./state.js?v=3.13";
+import { saveSession, clearSession, TEST_DURATION_MS } from "./session.js?v=3.13";
+import { countWords, PARTS } from "./render.js?v=3.13";
 import {
   completeStage, readSitting, writeSitting, clearSitting, forgetTest,
-  buildFullmockPayload, fullmockNotification, resultUrl as fullmockResultUrl,
-} from "../../full/flow.js?v=3.12";
+  submission, resultUrl as fullmockResultUrl,
+} from "../../full/flow.js?v=3.13";
 import {
   accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn, saveTextFile,
-} from "../../engine/account.js?v=3.12";
+} from "../../engine/account.js?v=3.13";
+import { callTests } from "../../engine/api.js?v=3.13";
+import { askPin } from "../../engine/pin.js?v=3.13";
 
 const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
@@ -61,6 +63,19 @@ export function buildPayload() {
   };
 }
 
+/** Whose full mock it is, and what the send screen and the saved copy show. */
+function fullmockPayload(sitting) {
+  const { task1, task2 } = sitting.writing;
+  return {
+    userId: writingState.user.uid,
+    email: writingState.user.email || "unknown",
+    testId: writingState.fullmock,
+    testTitle: writingState.title || "IELTS Full Mock Test",
+    writingAnswers: { task1, task2 },
+    totalWritingWords: countWords(task1) + countWords(task2),
+  };
+}
+
 const writingNotification = (p) => ({
   type: "writing",
   data: {
@@ -78,7 +93,7 @@ const writingNotification = (p) => ({
 });
 
 /** Where the finished sitting waits until it has been sent. */
-function makeStore() {
+function makeStore({ writeEssays, sendFullmock }) {
   const fm = writingState.fullmock;
   if (!fm) {
     return {
@@ -91,10 +106,9 @@ function makeStore() {
         saveSession();
       },
       release() { clearSession(); writingState.session = null; },
-      collection: "resultsWriting",
-      stamp: "submittedAt",
+      send: writeEssays,
       resultUrl: (id) => `/pages/mock/writing/result/?id=${encodeURIComponent(id)}`,
-      notification: writingNotification,
+      notification: (sitting) => writingNotification(sitting.payload),
     };
   }
   const uid = writingState.user.uid;
@@ -108,10 +122,10 @@ function makeStore() {
       writeSitting(uid, fm, sitting);
     },
     release() { clearSitting(uid, fm); forgetTest(fm); },
-    collection: "resultFullmock",
-    stamp: "createdAt",
+    send: sendFullmock,
     resultUrl: fullmockResultUrl,
-    notification: fullmockNotification,
+    // the scores in the teacher's message are read from the result itself
+    notification: (sitting) => ({ type: "fullmock", data: { resultId: sitting.attemptId, testId: fm } }),
   };
 }
 
@@ -119,7 +133,7 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
   let sending = false;
   let retryTimer = null;
   let store = null;
-  const theStore = () => (store ||= makeStore());
+  const theStore = () => (store ||= makeStore({ writeEssays, sendFullmock }));
 
   const overlay = document.getElementById("sendOverlay");
   const title = overlay.querySelector("[data-send=title]");
@@ -198,7 +212,7 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
     } catch { /* the result is in; the message is a courtesy */ }
   }
 
-  async function done(sitting) {
+  async function done(sitting, result) {
     clearTimeout(retryTimer);
     const st = theStore();
     const p = sitting.payload || {};
@@ -207,12 +221,12 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
           test_type: "fullmock",
           test_id: writingState.fullmock,
           test_mode: "fullmock",
-          listening_score: p.listeningScore,
-          reading_score: p.readingScore,
+          listening_score: result?.listeningScore,
+          reading_score: result?.readingScore,
           words: p.totalWritingWords,
         }
       : { test_type: "writing", test_id: writingState.testId, test_mode: "mock", words: p.totalWordCount });
-    await notify(st.notification(sitting.payload));
+    await notify(st.notification(sitting));
     // let go of the sitting entirely: the save-before-leaving safety net
     // would otherwise write it back while the page navigates away
     st.release();
@@ -223,6 +237,46 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
     clearTimeout(retryTimer);
     retryTimer = setTimeout(send, ms);
   };
+
+  /** The writing test alone: essays have no key, so the page writes the result. */
+  async function writeEssays(sitting) {
+    const ref = doc(db, "resultsWriting", sitting.attemptId);
+    const write = () =>
+      withTimeout(setDoc(ref, { ...sitting.payload, submittedAt: serverTimestamp() }), SEND_TIMEOUT_MS);
+    // an earlier send may have landed without us hearing back: then the
+    // result exists, and writing it again counts as an edit, which a
+    // student is not allowed to make
+    const landed = async () => {
+      try { return (await withTimeout(getDoc(ref), SEND_TIMEOUT_MS)).exists(); } catch { return false; }
+    };
+    if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
+    try {
+      await write();
+    } catch (err) {
+      if (err?.code !== "permission-denied") throw Object.assign(new Error("offline"), { code: "offline" });
+      if (await landed()) return;
+      // a stale sign-in can be refused too: renew it and write once more
+      await withTimeout(renewSignIn(auth), SEND_TIMEOUT_MS).catch(() => {});
+      try {
+        await write();
+      } catch (again) {
+        if (await landed()) return;
+        throw again?.code === "permission-denied" ? again : Object.assign(new Error("offline"), { code: "offline" });
+      }
+    }
+  }
+
+  /** The whole full mock: the server marks listening and reading and writes the result. */
+  async function sendFullmock(sitting) {
+    const body = submission(sitting, writingState.fullmock);
+    try {
+      return await callTests(auth, body);
+    } catch (err) {
+      // a test with a PIN, begun before the server kept note of it
+      if (err.code !== "pin-needed") throw err;
+      return askPin((pin) => callTests(auth, { ...body, pin }), { label: "Submit" });
+    }
+  }
 
   async function send() {
     const st = theStore();
@@ -236,36 +290,19 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
 
     sending = true;
     show("sending");
-    const ref = doc(db, st.collection, sitting.attemptId);
-    const write = () =>
-      withTimeout(setDoc(ref, { ...sitting.payload, [st.stamp]: serverTimestamp() }), SEND_TIMEOUT_MS);
-    // an earlier send may have landed without us hearing back: then the
-    // result exists, and writing it again counts as an edit, which a
-    // student is not allowed to make
-    const landed = async () => {
-      try { return (await withTimeout(getDoc(ref), SEND_TIMEOUT_MS)).exists(); } catch { return false; }
-    };
     try {
-      if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "unavailable" });
-      try {
-        await write();
-      } catch (err) {
-        if (err?.code !== "permission-denied") throw err;
-        if (await landed()) { await done(sitting); return; }
-        // a stale sign-in can be refused too: renew it and write once more
-        await withTimeout(renewSignIn(auth), SEND_TIMEOUT_MS);
-        await write();
-      }
-      await done(sitting);
+      const result = await st.send(sitting);
+      await done(sitting, result);
     } catch (err) {
-      if (err?.code === "permission-denied") {
-        if (await landed()) { await done(sitting); return; }
-        const now = accountProblem(auth, sitting.payload.userId);
-        if (now) show("signin", now);
-        else { show("error", err.code); scheduleRetry(ERROR_RETRY_MS); }
-      } else {
+      const now = accountProblem(auth, sitting.payload.userId);
+      if (err.code === "signed-out" || now) {
+        show("signin", now || "signed-out");
+      } else if (err.code === "offline") {
         show("offline");
         scheduleRetry();
+      } else {
+        show("error", err.code || "unknown");
+        scheduleRetry(ERROR_RETRY_MS);
       }
     } finally {
       sending = false;
@@ -292,7 +329,7 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
       const uid = writingState.user.uid;
       completeStage(uid, writingState.fullmock, "writing", { task1: s.answers[0], task2: s.answers[1] });
       const sitting = readSitting(uid, writingState.fullmock);
-      st.lock(buildFullmockPayload(sitting, writingState.user, writingState.fullmockTest, writingState.fullmock));
+      st.lock(fullmockPayload(sitting));
       clearSession();               // the essays now live in the full mock's sitting
       writingState.session = null;
     } else {

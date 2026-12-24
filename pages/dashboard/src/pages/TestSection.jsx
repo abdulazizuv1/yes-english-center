@@ -84,7 +84,7 @@ export default function TestSection() {
 
 function TestList({ type }) {
     const { user } = useAuth();
-    const { tests, loading } = useTests(type);
+    const { tests, loading, error: listError } = useTests(type);
     const { byTest, aiBands, loading: resultsLoading, error } = useResultsByTest(user?.uid, type);
     const [filter, setFilter] = useState('all');
     const meta = TYPE_MAP[type] || { title: 'Tests', time: '' };
@@ -120,10 +120,12 @@ function TestList({ type }) {
                     ))}
                 </div>
             )}
-            {error && <p className="test-error" role="alert">Your results could not be loaded, so finished tests are not marked. The tests still open.</p>}
+            {error && !listError && <p className="test-error" role="alert">Your results could not be loaded, so finished tests are not marked. The tests still open.</p>}
 
             {!ready ? (
                 <TestListSkeleton />
+            ) : listError ? (
+                <p className="test-error" role="alert">The tests could not be loaded. Check the internet connection and refresh the page.</p>
             ) : tests.length === 0 ? (
                 <p className="test-empty">No tests available yet. Check back soon!</p>
             ) : visible.length === 0 ? (

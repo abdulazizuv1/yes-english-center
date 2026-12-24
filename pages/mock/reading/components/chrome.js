@@ -2,9 +2,9 @@
 // settings (both offered by the real computer-delivered test), hiding the
 // clock, the connection indicator, a warning if this browser will not save,
 // and the divider between passage and questions.
-import { readingState } from "./state.js?v=3.12";
-import { saveSession, onStorageHealth } from "./session.js?v=3.12";
-import { isLeaving } from "../../engine/leave.js?v=3.12";
+import { readingState } from "./state.js?v=3.13";
+import { saveSession, onStorageHealth } from "./session.js?v=3.13";
+import { isLeaving } from "../../engine/leave.js?v=3.13";
 
 const SIZES = ["standard", "large", "xlarge"];
 const CONTRASTS = ["bw", "wb", "yb"];

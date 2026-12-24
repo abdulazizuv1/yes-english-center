@@ -29,7 +29,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gradeItem, textAnswerCorrect } from "../../pages/mock/engine/grade.js";
 import { numberQuestions, buildItems } from "../../pages/mock/reading/components/questions.js";
 import { buildParts } from "../../pages/mock/listening/components/questions.js";
-import { listeningData, readingData } from "../../pages/mock/full/flow.js";
+import { listeningData, readingData } from "../../pages/mock/full/shape.js";
 
 const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1]; };
 const has = (name) => process.argv.includes(`--${name}`);
@@ -54,9 +54,10 @@ const EITHER = new Set(["R test-7 16", "F-R test-7 16", "L test-7 2", "R test-32
 let db = null;
 if (!arg("results") || !arg("tests")) {
   const require = createRequire(new URL("../../functions/package.json", import.meta.url));
-  const admin = require("firebase-admin");
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(readFileSync(new URL("../serviceAccountKey.json", import.meta.url)))) });
-  db = admin.firestore();
+  const { cert, initializeApp } = require("firebase-admin/app");
+  const { getFirestore } = require("firebase-admin/firestore");
+  initializeApp({ credential: cert(JSON.parse(readFileSync(new URL("../serviceAccountKey.json", import.meta.url)))) });
+  db = getFirestore();
 }
 const fromFile = (dir, name) => JSON.parse(readFileSync(`${dir.replace(/\/$/, "")}/${name}.json`, "utf8"));
 async function collection(dir, name) {

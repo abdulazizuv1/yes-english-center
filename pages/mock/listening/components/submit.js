@@ -6,28 +6,19 @@
 // result id, so sending twice can never create two results (the old page
 // added a new result on every attempt to send), and a second send after a
 // silent success is recognised as already done.
-import { listeningState } from "./state.js?v=3.12";
-import { saveSession, clearSession } from "./session.js?v=3.12";
-import { gradeItems } from "../../engine/index.js?v=3.12";
-import { answeredMap } from "./questions.js?v=3.12";
-import { forgetAll } from "./audioStore.js?v=3.12";
+import { listeningState } from "./state.js?v=3.13";
+import { saveSession, clearSession } from "./session.js?v=3.13";
+import { callTests } from "../../engine/api.js?v=3.13";
+import { askPin } from "../../engine/pin.js?v=3.13";
+import { answeredMap } from "./questions.js?v=3.13";
+import { forgetAll } from "./audioStore.js?v=3.13";
 
 import {
-  accountProblem, accountMessage, signInAgainUrl, onAccountChange, renewSignIn,
-} from "../../engine/account.js?v=3.12";
+  accountProblem, accountMessage, signInAgainUrl, onAccountChange,
+} from "../../engine/account.js?v=3.13";
 
-const SEND_TIMEOUT_MS = 15000;
 const RETRY_MS = 15000;
 const ERROR_RETRY_MS = 30000;
-
-function withTimeout(promise, ms) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(Object.assign(new Error("timed out"), { code: "timeout" })), ms)
-    ),
-  ]);
-}
 
 /** Seconds on the test: since the recording began, or analyse mode's stopwatch. */
 function secondsSpent() {
@@ -37,35 +28,22 @@ function secondsSpent() {
 }
 
 /**
- * Same result shape the result page, the dashboard and the daily plan read.
- * A sitting in analyse mode (pause and rewind allowed) also says so, for
- * the teacher.
+ * What the finished sitting sends besides its answers. The server marks the
+ * answers and writes the result (functions/mockTests.js): the page has no
+ * answer key. A sitting in analyse mode also says so, for the teacher.
  */
 export function buildPayload() {
-  const graded = gradeItems(listeningState.items.flat(), listeningState.session.answers);
-  const answers = {};
-  const correctAnswers = {};
-  graded.rows.forEach((r) => {
-    answers[r.id] = r.user ?? null;
-    correctAnswers[r.id] = r.expected;
-  });
   const u = listeningState.user;
   return {
     userId: u.uid,
-    name: u.email || "unknown",
+    email: u.email || "unknown",
     testId: listeningState.testId,
-    score: graded.correct,
-    total: graded.total,
-    percentage: graded.total ? Math.round((graded.correct / graded.total) * 100) : 0,
     timeSpent: secondsSpent(),
-    answers,
-    correctAnswers,
-    completedAt: new Date().toISOString(),
     ...(listeningState.mode === "analyse" ? { mode: "analyse" } : {}),
   };
 }
 
-export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp }) {
+export function createSubmitter({ auth }) {
   let sending = false;
   let retryTimer = null;
 
@@ -100,18 +78,17 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
     }
   };
 
-  const done = (attemptId) => {
+  const done = (attemptId, result) => {
     clearTimeout(retryTimer);
-    const p = listeningState.session?.payload;
     window.yesTrack?.("test_complete", {
       test_type: "listening",
       test_id: listeningState.testId,
       test_mode: listeningState.mode,
-      score: p?.score,
-      total: p?.total,
+      score: result.score,
+      total: result.total,
     });
     clearSession();
-    forgetAll(listeningState.tracks.map((t) => t.url));
+    forgetAll(listeningState.session?.recording || listeningState.tracks.map((t) => t.url));
     // let go of the sitting entirely: the save-before-leaving safety net
     // fires while the page navigates away, and would otherwise write the
     // finished sitting back
@@ -135,36 +112,35 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
 
     sending = true;
     show("sending");
-    const ref = doc(db, "resultsListening", s.attemptId);
-    const write = () => withTimeout(setDoc(ref, { ...s.payload, createdAt: serverTimestamp() }), SEND_TIMEOUT_MS);
-    // an earlier send may have landed without us hearing back: then the
-    // result exists, and writing it again counts as an edit, which a
-    // student is not allowed to make
-    const landed = async () => {
-      try { return (await withTimeout(getDoc(ref), SEND_TIMEOUT_MS)).exists(); } catch { return false; }
+    const body = {
+      action: "submit",
+      type: "listening",
+      testId: s.payload.testId,
+      attemptId: s.attemptId,
+      timeSpent: s.payload.timeSpent,
+      mode: s.payload.mode,
+      answers: s.answers,
     };
 
     try {
-      if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "unavailable" });
+      let result;
       try {
-        await write();
+        result = await callTests(auth, body);
       } catch (err) {
-        if (err?.code !== "permission-denied") throw err;
-        if (await landed()) { done(s.attemptId); return; }
-        // a stale sign-in can be refused too: renew it and write once more
-        await withTimeout(renewSignIn(auth), SEND_TIMEOUT_MS);
-        await write();
+        // a test with a PIN, opened before the server kept note of it
+        if (err.code !== "pin-needed") throw err;
+        result = await askPin((pin) => callTests(auth, { ...body, pin }), { label: "Submit" });
       }
-      done(s.attemptId);
+      done(s.attemptId, result);
     } catch (err) {
-      if (err?.code === "permission-denied") {
-        if (await landed()) { done(s.attemptId); return; }
-        const now = accountProblem(auth, s.payload.userId);
-        if (now) show("signin", now);
-        else { show("error", err.code); scheduleRetry(ERROR_RETRY_MS); }
-      } else {
+      if (err.code === "offline") {
         show("offline");
         scheduleRetry();
+      } else if (err.code === "signed-out") {
+        show("signin", accountProblem(auth, s.payload.userId) || "signed-out");
+      } else {
+        show("error", err.code || "unknown");
+        scheduleRetry(ERROR_RETRY_MS);
       }
     } finally {
       sending = false;
@@ -186,6 +162,7 @@ export function createSubmitter({ db, auth, doc, setDoc, getDoc, serverTimestamp
     const s = listeningState.session;
     if (s.finished) return send();
     s.payload = buildPayload();
+    s.recording = listeningState.tracks.map((t) => t.url);   // to let go of once it is sent
     s.finished = true;
     s.finishedAt = Date.now();
     s.finishedBy = auto ? "time" : "student";

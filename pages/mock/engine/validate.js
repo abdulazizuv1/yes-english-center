@@ -16,10 +16,10 @@
 // An error is a question nobody can get right, or one that would vanish.
 // A warning may be meant (a short practice test), so the admin decides.
 // ═══════════════════════════════════════════════════════════════════════
-import { canonical, gradeItem, splitAnswerVariants, textAnswerCorrect } from "./grade.js?v=3.12";
-import { normalizeListeningItem } from "./normalize.js?v=3.12";
-import { numberQuestions, buildItems } from "../reading/components/questions.js?v=3.12";
-import { buildParts } from "../listening/components/questions.js?v=3.12";
+import { canonical, gradeItem, splitAnswerVariants, textAnswerCorrect } from "./grade.js?v=3.13";
+import { normalizeListeningItem } from "./normalize.js?v=3.13";
+import { numberQuestions, buildItems } from "../reading/components/questions.js?v=3.13";
+import { buildParts } from "../listening/components/questions.js?v=3.13";
 
 const plain = (h) => String(h ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 const copy = (v) => JSON.parse(JSON.stringify(v ?? null));

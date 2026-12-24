@@ -3,11 +3,8 @@
 // Question ids stay exactly what they have always been (q1..q40 from the
 // test document, repaired by the engine where an old import left gaps):
 // saved answers, results and the result page all key off them.
-import {
-  repairListeningIds,
-  normalizeListeningSection,
-  gradeItems,
-} from "../../engine/index.js?v=3.12";
+import { repairListeningIds, normalizeListeningSection } from "../../engine/normalize.js?v=3.13";
+import { gradeItems } from "../../engine/grade.js?v=3.13";
 
 /** Engine items and the question numbers of every part. */
 export function buildParts(sections) {

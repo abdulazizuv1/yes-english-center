@@ -6,7 +6,7 @@
 // kept one set of answers for every listening test and every student on
 // the computer ("listeningTestAnswers"), so the next test, or the next
 // student, opened with someone else's answers in it.
-import { listeningState } from "./state.js?v=3.12";
+import { listeningState } from "./state.js?v=3.13";
 
 const PREFIX = "ielts-listening:v2";
 
@@ -59,6 +59,9 @@ function read(key) {
     return null;
   }
 }
+
+/** The saved sitting as it is, or null. Starts nothing. */
+export const savedSession = (uid, testId) => read(sessionKey(uid, testId));
 
 /** Loads the student's sitting, or starts one. */
 export function loadSession(uid, testId) {

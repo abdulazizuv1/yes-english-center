@@ -6,7 +6,7 @@
 // kept one answer per task for every writing test and every student on the
 // computer ("writing_test_task1"), so the next student opened a test with
 // someone else's essay in it.
-import { writingState } from "./state.js?v=3.12";
+import { writingState } from "./state.js?v=3.13";
 
 const PREFIX = "ielts-writing:v2";
 export const TEST_DURATION_MS = 60 * 60 * 1000;
@@ -50,6 +50,9 @@ function read(key) {
     return null;
   }
 }
+
+/** The saved sitting as it is, or null. Starts nothing. */
+export const savedSession = (uid, testId) => read(sessionKey(uid, testId));
 
 /** Loads the student's sitting, or starts one. */
 export function loadSession(uid, testId) {

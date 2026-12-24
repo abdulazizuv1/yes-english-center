@@ -12,27 +12,26 @@
 // (?mode=analyse) has no time limit: a stopwatch counts up instead, and
 // "Clear all" empties the test to start it again. Both finish the same way
 // and save the same result.
-import { readingState } from "./state.js?v=3.12";
-import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.12";
-import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession, TEST_DURATION_MS } from "./session.js?v=3.12";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.12";
-import { buildFooter, updateFooter } from "./nav.js?v=3.12";
-import { initMarks } from "./marks.js?v=3.12";
-import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.12";
-import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.12";
-import { initChrome, applySettings } from "./chrome.js?v=3.12";
-import { onAnswerChange } from "./engineCtx.js?v=3.12";
-import { initStaffControls, isPaused } from "./staff.js?v=3.12";
-import { initClear } from "./clear.js?v=3.12";
-import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.12";
-import { initLeave } from "../../engine/leave.js?v=3.12";
-import { startPresence } from "../../engine/presence.js?v=3.12";
+import { readingState } from "./state.js?v=3.13";
+import { numberQuestions, buildItems, partOfQuestion } from "./questions.js?v=3.13";
+import { loadSession, saveSession, saveOnLeave, savedSession, clearSession, TEST_DURATION_MS } from "./session.js?v=3.13";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.13";
+import { buildFooter, updateFooter } from "./nav.js?v=3.13";
+import { initMarks } from "./marks.js?v=3.13";
+import { startClock, freezeClock, startStopwatch } from "./timer.js?v=3.13";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.13";
+import { initChrome, applySettings } from "./chrome.js?v=3.13";
+import { onAnswerChange } from "./engineCtx.js?v=3.13";
+import { initStaffControls, isPaused } from "./staff.js?v=3.13";
+import { initClear } from "./clear.js?v=3.13";
+import { enterStage, readingData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.13";
+import { openTest } from "../../engine/openTest.js?v=3.13";
+import { initLeave } from "../../engine/leave.js?v=3.13";
+import { startPresence } from "../../engine/presence.js?v=3.13";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
-const TEST_CACHE = (testId) => `ielts-reading:v2:test:${testId}`;
 const ROLE_CACHE = (uid) => `ielts-reading:v2:role:${uid}`;
-const LOAD_TIMEOUT_MS = 10000;
 const ROLE_TIMEOUT_MS = 5000;
 
 // Is this an admin account? The answer is remembered on this computer, so
@@ -60,56 +59,6 @@ function showLoadError(message) {
   el.querySelector("p").textContent = message;
   el.hidden = false;
   document.body.classList.remove("loading");
-}
-
-function waitForPin(correctPin) {
-  return new Promise((resolve) => {
-    const modal = document.getElementById("pinModal");
-    const input = document.getElementById("pinInput");
-    const error = document.getElementById("pinError");
-    modal.hidden = false;
-    input.focus();
-    const attempt = () => {
-      if (input.value.trim() === String(correctPin)) {
-        modal.hidden = true;
-        resolve();
-      } else {
-        error.hidden = false;
-        input.value = "";
-        input.focus();
-      }
-    };
-    document.getElementById("pinConfirm").addEventListener("click", attempt);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") attempt(); });
-  });
-}
-
-function readCachedTest(testId) {
-  try { return JSON.parse(localStorage.getItem(TEST_CACHE(testId)) || "null"); } catch { return null; }
-}
-
-function cacheTest(testId, data) {
-  try { localStorage.setItem(TEST_CACHE(testId), JSON.stringify({ data, cachedAt: Date.now() })); } catch { /* optional */ }
-}
-
-async function fetchTest(deps, testId, hasSitting) {
-  const cached = readCachedTest(testId);
-  // mid-sitting, the copy on this computer wins: it opens with no internet,
-  // and the test cannot shift under the student if someone edits it
-  if (hasSitting && cached?.data) return cached.data;
-  try {
-    const snap = await Promise.race([
-      deps.getDoc(deps.doc(deps.db, "readingTests", testId)),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), LOAD_TIMEOUT_MS)),
-    ]);
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    cacheTest(testId, data);
-    return data;
-  } catch (err) {
-    if (cached?.data) return cached.data;
-    throw err;
-  }
 }
 
 export async function initReadingTest(deps) {
@@ -164,14 +113,22 @@ export async function initReadingTest(deps) {
     document.title = "IELTS Academic Reading · Analyse mode";
   }
 
-  let hadSitting = false;
-  try { hadSitting = !!localStorage.getItem(sessionKey(user.uid, readingState.testId)); } catch { /* no storage */ }
+  const submitter = createSubmitter(deps);
+  const saved = savedSession(user.uid, readingState.testId);
+  // a sitting already submitted (maybe still waiting for internet) resumes
+  // sending instead of reopening the questions
+  if (saved?.finished) {
+    loadSession(user.uid, readingState.testId);
+    document.body.classList.remove("loading");
+    submitter.send();
+    return;
+  }
 
   let data;
   if (fullmock) {
     let gate;
     try {
-      gate = await enterStage(deps, user.uid, fullmock, "reading");
+      gate = await enterStage(auth, user.uid, fullmock, "reading");
     } catch (err) {
       showLoadError(err?.code === "not-found"
         ? "This test could not be found."
@@ -184,7 +141,7 @@ export async function initReadingTest(deps) {
     document.title = "IELTS Full Mock · Reading";
   } else {
     try {
-      data = await fetchTest(deps, readingState.testId, hadSitting);
+      data = await openTest(auth, { type: "reading", testId: readingState.testId, sitting: saved });
     } catch {
       showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
       return;
@@ -202,22 +159,8 @@ export async function initReadingTest(deps) {
   const session = loadSession(user.uid, readingState.testId);
   if (session.part >= readingState.parts.length) session.part = 0;
 
-  const submitter = createSubmitter(deps);
-
-  // a sitting already submitted (maybe still waiting for internet) resumes
-  // sending instead of reopening the questions
-  if (session.finished) {
-    document.body.classList.remove("loading");
-    submitter.send();
-    return;
-  }
-
-  if (!fullmock && data.accessPin && !session.pinOk) {
-    document.body.classList.remove("loading");
-    await waitForPin(data.accessPin);
-    session.pinOk = true;
-    saveSession();
-  }
+  session.pinOk = true;   // the server gives a test with a PIN only after the PIN
+  saveSession();
 
   start(session, submitter);
 }
@@ -453,17 +396,12 @@ function showIntro(onStart) {
   }, { once: true });
 }
 
-// The reading part is over: its result joins the full mock's sitting (keyed
-// reading_qN, as full mock results have always been) and writing opens.
+// The reading part is over: its answers join the full mock's sitting and
+// writing opens.
 function handOff() {
-  const p = buildPayload();
-  const prefixed = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`reading_${k}`, v]));
   const next = completeStage(readingState.user.uid, readingState.fullmock, "reading", {
-    score: p.score,
-    total: p.total,
-    timeSpent: p.timeSpent,
-    answers: prefixed(p.answers),
-    correctAnswers: prefixed(p.correctAnswers),
+    answers: readingState.session.answers,
+    timeSpent: buildPayload().timeSpent,
   });
   clearSession();
   readingState.session = null;     // nothing is written back on the way out

@@ -1,8 +1,8 @@
 // Who may call the signed-in endpoints, and checks on what they send.
 
-import admin from "firebase-admin";
 import { Buffer } from "node:buffer";
 import { randomBytes } from "node:crypto";
+import { auth, db, Timestamp } from "./firebase.js";
 
 const ALLOWED_ORIGIN = /^(https:\/\/(www\.)?yescenter\.uz|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 
@@ -24,12 +24,12 @@ export async function memberFrom(req) {
   }
   let decoded;
   try {
-    decoded = await admin.auth().verifyIdToken(header.slice("Bearer ".length));
+    decoded = await auth.verifyIdToken(header.slice("Bearer ".length));
   } catch {
     return { status: 401, error: "Invalid ID token." };
   }
   try {
-    const profile = await admin.firestore().collection("users").doc(decoded.uid).get();
+    const profile = await db.collection("users").doc(decoded.uid).get();
     if (!profile.exists) return { status: 403, error: "not_a_member" };
     return { uid: decoded.uid, email: decoded.email || null, role: profile.data().role || "student" };
   } catch (err) {
@@ -83,18 +83,18 @@ function imageType(buf) {
 /* ── Daily Plan bot: one-time link codes (`telegramCodes`, server-only) ── */
 
 const CODE_MS = 30 * 60 * 1000;
-const codes = () => admin.firestore().collection("telegramCodes");
+const codes = () => db.collection("telegramCodes");
 
 export async function issueLinkCode(uid) {
   const code = randomBytes(18).toString("base64url");
-  await codes().doc(code).create({ uid, expireAt: admin.firestore.Timestamp.fromMillis(Date.now() + CODE_MS) });
+  await codes().doc(code).create({ uid, expireAt: Timestamp.fromMillis(Date.now() + CODE_MS) });
   return code;
 }
 
 /** The uid a code was made for, or null when it is unknown, used or expired. */
 export async function spendLinkCode(code) {
   const ref = codes().doc(code);
-  return admin.firestore().runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return null;
     tx.delete(ref);

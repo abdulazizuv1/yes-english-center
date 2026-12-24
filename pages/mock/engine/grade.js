@@ -16,7 +16,7 @@
 //
 // After changing a rule here run mock-tests/scripts/test-grade.mjs.
 // ═══════════════════════════════════════════════════════════════════════
-import { questionIdsOf } from "./normalize.js?v=3.12";
+import { questionIdsOf } from "./normalize.js?v=3.13";
 
 export function splitAnswerVariants(key) {
   const parts = [];

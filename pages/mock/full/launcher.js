@@ -5,8 +5,8 @@
 // parts themselves run in the listening, reading and writing pages, exactly
 // as those tests do (see flow.js).
 import {
-  STAGES, readSitting, newSitting, writeSitting, currentStage, loadFullmockTest, stageUrl,
-} from "./flow.js?v=3.12";
+  STAGES, readSitting, newSitting, writeSitting, currentStage, lookUpFullmock, openFullmockWithPin, stageUrl,
+} from "./flow.js?v=3.13";
 
 const NAMES = { listening: "Listening", reading: "Reading", writing: "Writing" };
 
@@ -15,26 +15,6 @@ function showLoadError(message) {
   el.querySelector("p").textContent = message;
   el.hidden = false;
   document.body.classList.remove("loading");
-}
-
-/** Resolves true with the right PIN, false when the student goes back. */
-function askPin(correctPin) {
-  return new Promise((resolve) => {
-    const modal = document.getElementById("pinModal");
-    const input = document.getElementById("pinInput");
-    const error = document.getElementById("pinError");
-    modal.hidden = false;
-    input.value = "";
-    input.focus();
-    const close = (ok) => { modal.hidden = true; resolve(ok); };
-    const attempt = () => {
-      if (input.value.trim() === String(correctPin)) close(true);
-      else { error.hidden = false; input.value = ""; input.focus(); }
-    };
-    document.getElementById("pinConfirm").onclick = attempt;
-    modal.querySelector("[data-pin=cancel]").onclick = () => close(false);
-    input.onkeydown = (e) => { if (e.key === "Enter") attempt(); };
-  });
 }
 
 /** Ticks off the finished parts and marks the one the student is on. */
@@ -73,19 +53,19 @@ export async function initFullMock(deps) {
     return;
   }
 
-  let test;
+  let found;   // { test }, or { pinNeeded, title }: the PIN is asked for on the way in
   try {
-    test = await loadFullmockTest(deps, testId, { preferCache: !!sitting });
+    found = await lookUpFullmock(auth, testId, sitting);
   } catch {
     showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
     return;
   }
-  if (!test) {
+  if (!found) {
     showLoadError("This test could not be found.");
     return;
   }
 
-  document.querySelector("[data-intro=title]").textContent = test.title || "";
+  document.querySelector("[data-intro=title]").textContent = found.test?.title || found.title || "";
   showProgress(sitting);
   document.getElementById("introModal").hidden = false;
   document.body.classList.remove("loading");
@@ -95,9 +75,12 @@ export async function initFullMock(deps) {
   startBtn.disabled = false;
   startBtn.focus();
   startBtn.addEventListener("click", async () => {
+    if (!found.test) {
+      const test = await openFullmockWithPin(auth, testId);
+      if (!test) return;
+      found = { test };
+    }
     if (!sitting) {
-      const pin = test.accessPin ? String(test.accessPin).trim() : "";
-      if (pin && !(await askPin(pin))) return;
       sitting = newSitting(user.uid, testId);
       sitting.pinOk = true;
       writeSitting(user.uid, testId, sitting);

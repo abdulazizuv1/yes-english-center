@@ -13,8 +13,11 @@
 // one sends the student to the current one: as in the exam, a finished part
 // cannot be reopened. Everything is on this computer until the end, so a
 // refresh or a dropped connection costs nothing.
+import { lookUpTest, openTest, openWithPin, forgetCopy } from "../engine/openTest.js?v=3.13";
+
+export { listeningData, readingData, writingData } from "./shape.js?v=3.13";
+
 const PREFIX = "ielts-fullmock:v1";
-const LOAD_TIMEOUT_MS = 10000;
 
 export const STAGES = ["listening", "reading", "writing"];
 
@@ -27,7 +30,6 @@ export const resultUrl = (id) => `/pages/mock/full/result/?id=${encodeURICompone
 export const partTestId = (testId) => `fullmock-${testId}`;
 
 const sittingKey = (uid, testId) => `${PREFIX}:${uid}:${testId}`;
-const testKey = (testId) => `${PREFIX}:test:${testId}`;
 
 /* ─────────────────────────── the sitting ─────────────────────────── */
 
@@ -52,11 +54,11 @@ export function newSitting(uid, testId) {
     stage: "listening",
     pinOk: false,
     startedAt: Date.now(),
-    listening: null,    // { score, total, answers, correctAnswers }
-    reading: null,      // the same, keyed reading_qN as results have always been
+    listening: null,    // { answers, timeSpent }
+    reading: null,      // the same
     writing: null,      // { task1, task2 }
     finished: false,    // the whole sitting is submitted (sent or waiting)
-    payload: null,      // the result waiting to be sent
+    payload: null,      // whose it is and what the send screen says about it
   };
 }
 
@@ -78,143 +80,32 @@ export function completeStage(uid, testId, stage, part) {
 
 /* ─────────────────────────── the test document ─────────────────────────── */
 
-function readCache(testId) {
-  try { return JSON.parse(localStorage.getItem(testKey(testId)) || "null")?.data || null; } catch { return null; }
-}
-
-function writeCache(testId, data) {
-  try { localStorage.setItem(testKey(testId), JSON.stringify({ data, cachedAt: Date.now() })); } catch { /* optional */ }
-}
-
-export function forgetTest(testId) {
-  try { localStorage.removeItem(testKey(testId)); } catch { /* gone already */ }
-}
-
 /**
- * The full mock's document. Mid-sitting the copy on this computer wins: it
- * opens with no internet, and the test cannot shift under the student if
- * someone edits it.
+ * The full mock's document (no answers in it, see engine/openTest.js).
+ * Mid-sitting the copy on this computer wins: it opens with no internet, and
+ * the test cannot shift under the student if someone edits it.
  */
-export async function loadFullmockTest({ db, doc, getDoc }, testId, { preferCache = false } = {}) {
-  const cached = readCache(testId);
-  if (preferCache && cached) return cached;
-  try {
-    const snap = await Promise.race([
-      getDoc(doc(db, "fullmockTests", testId)),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), LOAD_TIMEOUT_MS)),
-    ]);
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    writeCache(testId, data);
-    return data;
-  } catch (err) {
-    if (cached) return cached;
-    throw err;
-  }
-}
-
-const stageOf = (test, id) => (test?.stages || []).find((s) => s.id === id) || {};
-const copy = (v) => JSON.parse(JSON.stringify(v ?? null));
-
-/**
- * The listening part as the listening page reads a test. A recording
- * uploaded as one file sits on the stage; the page wants it on each part
- * (one file shared by every part is played once, see buildTracks).
- */
-export function listeningData(test) {
-  const stage = stageOf(test, "listening");
-  let sections = copy(stage.sections) || [];
-  if (stage.audioUrl && (stage.audioMode === "single" || !sections.some((s) => s.audioUrl))) {
-    sections = sections.map((s) => ({ ...s, audioUrl: stage.audioUrl }));
-  }
-  return { title: test?.title || "", sections };
-}
-
-export function readingData(test) {
-  return { title: test?.title || "", passages: copy(stageOf(test, "reading").passages) || [] };
-}
-
-/** Both shapes the add tool has saved writing in. */
-export function writingData(test) {
-  const tasks = stageOf(test, "writing").tasks || [];
-  let task1 = tasks[0]?.task1;
-  let task2 = tasks[0]?.task2;
-  if (!task1 && tasks.length >= 2 && tasks[0]?.instructions) {
-    task1 = { question: `${tasks[0].instructions}\n\n${tasks[0].prompt || ""}`.trim(), imageUrl: tasks[0].imageUrl };
-    task2 = { question: `${tasks[1].instructions}\n\n${tasks[1].topic || ""}\n\n${tasks[1].prompt || ""}`.replace(/\n{3,}/g, "\n\n").trim() };
-  }
-  return {
-    title: test?.title || "",
-    task1: { question: task1?.question || "", imageUrl: task1?.imageUrl || null },
-    task2: { question: task2?.question || "" },
-  };
-}
+export const lookUpFullmock = (auth, testId, sitting) => lookUpTest(auth, { type: "fullmock", testId, sitting });
+export const openFullmockWithPin = (auth, testId) => openWithPin(auth, { type: "fullmock", testId, cancel: true });
+export const forgetTest = (testId) => forgetCopy("fullmock", testId);
 
 /* ─────────────────────────── the result ─────────────────────────── */
 
-export const countWords = (text) => (String(text || "").trim() === "" ? 0 : String(text).trim().split(/\s+/).length);
-const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-
-/** The same result shape the result page, the dashboard and the study plan read. */
-export function buildFullmockPayload(sitting, user, test, testId) {
-  const blank = { score: 0, total: 0, answers: {}, correctAnswers: {} };
-  const L = sitting.listening || blank;
-  const R = sitting.reading || blank;
-  const W = sitting.writing || { task1: "", task2: "" };
-  const w1 = countWords(W.task1);
-  const w2 = countWords(W.task2);
+/**
+ * What the finished sitting sends. The answers go as they are: the server
+ * marks them and writes the result. (A sitting begun before December 2026
+ * also carries marks of its own; they are not sent.)
+ */
+export function submission(sitting, testId) {
+  const part = (p) => ({ answers: p?.answers || {}, timeSpent: p?.timeSpent || 0 });
   return {
-    userId: user.uid,
-    name: user.email || "unknown",
-    email: user.email || "unknown",
-    testId,
-    testTitle: test?.title || "IELTS Full Mock Test",
-
-    listeningScore: L.score,
-    listeningTotal: L.total,
-    listeningTimeSpent: L.timeSpent || 0,
-    listeningAnswers: L.answers,
-    listeningCorrectAnswers: L.correctAnswers,
-
-    readingScore: R.score,
-    readingTotal: R.total,
-    readingTimeSpent: R.timeSpent || 0,
-    readingAnswers: R.answers,
-    readingCorrectAnswers: R.correctAnswers,
-
-    writingAnswers: { task1: W.task1 || "", task2: W.task2 || "" },
-    task1WordCount: w1,
-    task2WordCount: w2,
-    totalWritingWords: w1 + w2,
-
-    totalScore: L.score + R.score,
-    totalPossible: L.total + R.total,
-    overallPercentage: pct(L.score + R.score, L.total + R.total),
-    listeningPercentage: pct(L.score, L.total),
-    readingPercentage: pct(R.score, R.total),
-
-    submittedAt: new Date().toISOString(),
-  };
-}
-
-/** What the teacher's Telegram message carries for a full mock. */
-export function fullmockNotification(payload) {
-  return {
+    action: "submit",
     type: "fullmock",
-    data: {
-      testTitle: payload.testTitle,
-      testId: payload.testId,
-      task1: payload.writingAnswers.task1,
-      task2: payload.writingAnswers.task2,
-      task1WordCount: payload.task1WordCount,
-      task2WordCount: payload.task2WordCount,
-      listeningScore: payload.listeningScore,
-      listeningTotal: payload.listeningTotal,
-      readingScore: payload.readingScore,
-      readingTotal: payload.readingTotal,
-      overallScore: payload.totalScore,
-      overallTotal: payload.totalPossible,
-    },
+    testId,
+    attemptId: sitting.attemptId,
+    listening: part(sitting.listening),
+    reading: part(sitting.reading),
+    writing: { task1: sitting.writing?.task1 || "", task2: sitting.writing?.task2 || "" },
   };
 }
 
@@ -226,14 +117,15 @@ export function fullmockNotification(payload) {
  * page when there is no sitting yet, or the part they are on. Throws when
  * the test cannot be had (no internet and no copy here, or no such test).
  */
-export async function enterStage(deps, uid, testId, stage) {
+export async function enterStage(auth, uid, testId, stage) {
   const sitting = readSitting(uid, testId);
   if (!sitting) { location.replace(launcherUrl(testId)); return null; }
   const at = currentStage(sitting);
   // the writing page also sends the finished sitting
   const belongs = at === stage || (at === "done" && stage === "writing");
   if (!belongs) { location.replace(stageUrl(at === "done" ? "writing" : at, testId)); return null; }
-  const test = await loadFullmockTest(deps, testId, { preferCache: true });
+  if (at === "done") return { sitting, test: null };   // nothing to show, only to send
+  const test = await openTest(auth, { type: "fullmock", testId, sitting });
   if (!test) throw Object.assign(new Error("This test could not be found."), { code: "not-found" });
   return { sitting, test };
 }

@@ -1,25 +1,24 @@
-import functions from "firebase-functions";
-import admin from "firebase-admin";
 import cors from "cors";
 import Anthropic from "@anthropic-ai/sdk";
 import { Buffer } from "node:buffer";
+import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { validatePlanInput, fallbackWeights, buildPlan, bandFromScore } from "./planner.js";
+import { auth, counter, db, FieldValue } from "./firebase.js";
+import { validatePlanInput, fallbackWeights, buildPlan } from "./planner.js";
+import { studentStats, RESULT_COLLECTIONS } from "./studentStats.js";
 import {
   allowOrigin, issueToken, readToken, spendNonce, releaseNonce, hit, LIMITS, ipDoc, phoneDoc,
   cleanName, cleanPhone, pick, isBot,
 } from "./leadGuard.js";
 import { cleanAnswers, scoreAnswers } from "./levelTest.js";
 import { withCountedBands } from "./writingBands.js";
+import { handleTests, fullmockResult, TEST_COLLECTIONS } from "./mockTests.js";
 import { memberFrom, siteOrigin, isDocId, fetchTaskImage, isSiteFile, issueLinkCode, spendLinkCode } from "./access.js";
 
-admin.initializeApp();
-const db = admin.firestore();
-const auth = admin.auth();
 const corsHandler = cors({ origin: siteOrigin });
 const ROLES = ["student", "teacher", "admin"];
 
-export const createUser = functions.https.onRequest((req, res) => {
+export const createUser = onRequest((req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).send("Only POST requests are allowed");
@@ -100,7 +99,7 @@ export const createUser = functions.https.onRequest((req, res) => {
   });
 });
 
-export const deleteUser = functions.https.onRequest((req, res) => {
+export const deleteUser = onRequest((req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).send("Only POST allowed");
@@ -398,7 +397,7 @@ async function markWriting(userContent) {
   throw new Error("Both models declined the submission");
 }
 
-export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 540 }, (req, res) => {
+export const generateAIFeedback = onRequest({ timeoutSeconds: 540 }, (req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Only POST requests are allowed" });
@@ -452,7 +451,7 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
 
     // Weekly rate limit — atomic check-and-increment to prevent race condition
     const weekKey = getWeekKey(new Date());
-    const usageRef = admin.database().ref(`aiUsage/${uid}/${weekKey}/count`);
+    const usageRef = counter(`aiUsage/${uid}/${weekKey}/count`);
 
     let limitReached = false;
     try {
@@ -519,7 +518,7 @@ export const generateAIFeedback = functions.https.onRequest({ timeoutSeconds: 54
         userId: uid,
         submissionId,
         feedback: feedbackJson,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
       });
     } catch (err) {
       console.error("Firestore save error:", err);
@@ -577,7 +576,25 @@ function clip(value, max) {
   return s.length > max ? s.substring(0, max) + "..." : s;
 }
 
-export const sendTestNotification = functions.https.onRequest((req, res) => {
+// The mock tests: opened, marked and saved here (mockTests.js). It runs next
+// to the database and closer to the students than the other functions.
+const testsCors = cors({ origin: siteOrigin, maxAge: 3600 });
+export const mockTest = onRequest({ region: "asia-south1", memory: "512MiB" }, (req, res) => {
+  testsCors(req, res, async () => {
+    if (req.method !== "POST") return res.status(405).json({ error: "method" });
+    const member = await memberFrom(req);
+    if (member.error) return res.status(member.status).json({ error: member.error });
+    try {
+      const { status, body } = await handleTests(member, req.body || {});
+      return res.status(status).json(body);
+    } catch (err) {
+      console.error(`mockTest ${req.body?.action} ${req.body?.type} ${req.body?.testId} failed:`, err);
+      return res.status(500).json({ error: "server" });
+    }
+  });
+});
+
+export const sendTestNotification = onRequest((req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Only POST requests are allowed" });
@@ -625,26 +642,29 @@ ${isSiteFile(data.task1ImageUrl) ? `🖼️ [View Image](${data.task1ImageUrl})`
 📊 *Total Words:* ${data.totalWordCount || 0}
 🏫 *Platform:* YES English Center`;
     } else if (type === "fullmock") {
+      // the scores come from the saved result, never from the request
+      const r = await fullmockResult(member.uid, data).catch((err) => { console.error("Full mock result:", err); return null; });
+      if (!r) return res.status(404).json({ error: "no_result" });
       const pct = (score, total) => (total ? Math.round((score / total) * 100) : 0);
       message = `🎓 *IELTS FULL MOCK TEST SUBMISSION*
 
 👤 *Student:* ${student}
-📝 *Test:* ${clip(data.testTitle, 100)}
-🆔 *Test ID:* ${clip(data.testId, 50)}
+📝 *Test:* ${clip(r.testTitle, 100)}
+🆔 *Test ID:* ${clip(r.testId, 50)}
 ⏰ *Submitted:* ${new Date().toLocaleString()}
 
 📊 *TEST SCORES:*
-👂 *Listening:* ${data.listeningScore}/${data.listeningTotal} (${pct(data.listeningScore, data.listeningTotal)}%)
-📖 *Reading:* ${data.readingScore}/${data.readingTotal} (${pct(data.readingScore, data.readingTotal)}%)
-🏆 *Overall:* ${data.overallScore}/${data.overallTotal} (${pct(data.overallScore, data.overallTotal)}%)
+👂 *Listening:* ${r.listeningScore}/${r.listeningTotal} (${pct(r.listeningScore, r.listeningTotal)}%)
+📖 *Reading:* ${r.readingScore}/${r.readingTotal} (${pct(r.readingScore, r.readingTotal)}%)
+🏆 *Overall:* ${r.totalScore}/${r.totalPossible} (${pct(r.totalScore, r.totalPossible)}%)
 
 📝 *WRITING SECTION:*
 
-📋 *TASK 1 (${data.task1WordCount || 0} words)*
-${clip(data.task1, 1000)}
+📋 *TASK 1 (${r.task1WordCount || 0} words)*
+${clip(r.writingAnswers?.task1, 1000)}
 
-📋 *TASK 2 (${data.task2WordCount || 0} words)*
-${clip(data.task2, 1000)}
+📋 *TASK 2 (${r.task2WordCount || 0} words)*
+${clip(r.writingAnswers?.task2, 1000)}
 
 🏫 *Platform:* YES English Center - Full Mock Test`;
     } else if (type === "feedback") {
@@ -707,7 +727,7 @@ async function leadWindows(req, phone) {
 // Public endpoint for the landing-page contact form (visitors are not
 // signed in). Validates input server-side and keeps the bot token here;
 // leadGuard.js limits how often one address or one phone can post.
-export const submitContactForm = functions.https.onRequest(async (req, res) => {
+export const submitContactForm = onRequest(async (req, res) => {
   if (!allowOrigin(req, res)) return;
   try {
     const body = req.body || {};
@@ -757,7 +777,7 @@ export const submitContactForm = functions.https.onRequest(async (req, res) => {
 //                           scored HERE from the raw answers
 // The token is accepted only after the test has run for a while and only
 // once (leadGuard.js); addresses, phones and the whole site have limits.
-export const submitLevelTest = functions.https.onRequest(async (req, res) => {
+export const submitLevelTest = onRequest(async (req, res) => {
   if (!allowOrigin(req, res)) return;
   try {
     const body = req.body || {};
@@ -820,7 +840,7 @@ export const submitLevelTest = functions.https.onRequest(async (req, res) => {
   }
 });
 
-export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds: 540 }, (req, res) => {
+export const analyzeReadingAnalysis = onRequest({ timeoutSeconds: 540 }, (req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Only POST requests are allowed" });
@@ -846,7 +866,7 @@ export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds
 
     // Weekly rate limit — 5/week
     const weekKey = getWeekKey(new Date());
-    const usageRef = admin.database().ref(`aiReadingUsage/${uid}/${weekKey}/count`);
+    const usageRef = counter(`aiReadingUsage/${uid}/${weekKey}/count`);
 
     let limitReached = false;
     try {
@@ -936,7 +956,7 @@ export const analyzeReadingAnalysis = functions.https.onRequest({ timeoutSeconds
         testTitle: clip(testTitle, 200) || null,
         mode: mode === "with_passage" ? mode : "without_passage",
         fileName: clip(fileName, 200) || "unknown.xlsx",
-        submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+        submittedAt: FieldValue.serverTimestamp(),
         status: "completed",
         aiResult,
       });
@@ -969,26 +989,13 @@ Return ONLY valid JSON, no other text:
 Rules:
 - Higher weight = the student needs MORE practice in that skill.
 - The profile includes the student's self-assessed band per section (currentBands) and
-  recent test averages (recentPerformance). Trust recent test data over self-assessment
-  for reading/listening; for writing/speaking only self-assessment is available.
+  level from recent exam-condition tests (recentPerformance.<skill>.avgBand, counted from
+  mocksCounted tests). Trust avgBand over self-assessment. Where it is null, and for
+  speaking, only self-assessment is available.
 - weeklyFocuses: exactly the number of weeks requested, ordered from fundamentals to exam-week polish, no repeated topics.
 - Be realistic: if the target is not achievable in the time left, say so in advice and state what is achievable.`;
 
-const RESULT_COLLECTIONS = {
-  reading: "resultsReading",
-  listening: "resultsListening",
-  writing: "resultsWriting",
-  fullmock: "resultFullmock",
-};
-
-const TEST_COLLECTIONS = {
-  reading: "readingTests",
-  listening: "listeningTests",
-  writing: "writingTests",
-  fullmock: "fullmockTests",
-};
-
-export const generateStudyPlan = functions.https.onRequest((req, res) => {
+export const generateStudyPlan = onRequest((req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Only POST requests are allowed" });
@@ -1010,7 +1017,7 @@ export const generateStudyPlan = functions.https.onRequest((req, res) => {
 
     // Rate limit: 3 plan generations per week per user
     const weekKey = getWeekKey(new Date());
-    const usageRef = admin.database().ref(`planUsage/${uid}/${weekKey}/count`);
+    const usageRef = counter(`planUsage/${uid}/${weekKey}/count`);
     let limitReached = false;
     try {
       await usageRef.transaction((current) => {
@@ -1030,28 +1037,10 @@ export const generateStudyPlan = functions.https.onRequest((req, res) => {
     }
 
     // ── Student stats + already-taken tests (server-side, trusted data) ──
-    const skillStats = {};
-    const taken = {};
+    let skillStats;
+    let taken;
     try {
-      await Promise.all(Object.entries(RESULT_COLLECTIONS).map(async ([skill, col]) => {
-        const snap = await db.collection(col).where("userId", "==", uid).limit(25).get();
-        taken[skill] = new Set();
-        const bands = [];
-        snap.forEach((d) => {
-          const r = d.data();
-          if (r.testId) taken[skill].add(r.testId);
-          if ((skill === "reading" || skill === "listening") &&
-              typeof r.score === "number" && r.total) {
-            bands.push(bandFromScore(r.score, r.total));
-          }
-        });
-        skillStats[skill] = {
-          testsTaken: snap.size,
-          avgBand: bands.length
-            ? Math.round((bands.reduce((a, b) => a + b, 0) / bands.length) * 10) / 10
-            : null,
-        };
-      }));
+      ({ skillStats, taken } = await studentStats(uid));
     } catch (err) {
       console.error("Failed to read results:", err);
       return res.status(500).json({ error: "firestore_failed" });
@@ -1137,7 +1126,7 @@ export const generateStudyPlan = functions.https.onRequest((req, res) => {
         advice: ai.advice || "",
         skillWeights: ai.skillWeights,
         generatedWith,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
       });
     } catch (err) {
       console.error("Failed to save plan:", err);
@@ -1173,7 +1162,7 @@ export const generateStudyPlan = functions.https.onRequest((req, res) => {
 const DAILYPLAN_BOT = "dailyplan_yes_bot";
 const PLAN_PAGE = "https://yescenter.uz/pages/dashboard/#/plan";
 
-export const createTelegramLink = functions.https.onRequest((req, res) => {
+export const createTelegramLink = onRequest((req, res) => {
   corsHandler(req, res, async () => {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Only POST requests are allowed" });
@@ -1234,7 +1223,7 @@ function formatTasksMessage(name, day) {
 }
 
 // Telegram webhook: /start <code> links the chat, /stop unlinks it
-export const dailyPlanBotWebhook = functions.https.onRequest(async (req, res) => {
+export const dailyPlanBotWebhook = onRequest(async (req, res) => {
   if (req.method !== "POST") {
     return res.status(405).send("Only POST");
   }
@@ -1265,7 +1254,7 @@ export const dailyPlanBotWebhook = functions.https.onRequest(async (req, res) =>
         email: user.email || null,
         userId: uid,
         name: user.name || null,
-        linkedAt: admin.firestore.FieldValue.serverTimestamp(),
+        linkedAt: FieldValue.serverTimestamp(),
       });
       await sendDailyPlanBotMessage(chatId,
         `✅ Connected, ${escapeHtml(user.name || "student")}! Your Daily Plan is now linked.\n\n` +
@@ -1302,7 +1291,8 @@ async function autoMarkPlanTasks(uid, planSnap) {
   const createdMs = plan.createdAt?.toMillis ? plan.createdAt.toMillis() : 0;
   const doneTests = {};
   await Promise.all(Object.entries(RESULT_COLLECTIONS).map(async ([type, col]) => {
-    const snap = await db.collection(col).where("userId", "==", uid).limit(50).get();
+    const snap = await db.collection(col).where("userId", "==", uid)
+      .select("testId", "createdAt", "submittedAt").get();
     doneTests[type] = new Set();
     snap.forEach((d) => {
       const r = d.data();

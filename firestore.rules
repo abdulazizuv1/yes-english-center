@@ -67,36 +67,38 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ─── Tests: signed-in students read, admins manage ───
+    // ─── Tests: staff read, admins manage. The documents hold the answers and
+    //     the PIN, so students get a test without them from the mockTest
+    //     Cloud Function ───
     match /readingTests/{docId} {
-      allow read: if request.auth != null;
+      allow read: if isStaff();
       allow write: if isAdmin();
     }
     match /listeningTests/{docId} {
-      allow read: if request.auth != null;
+      allow read: if isStaff();
       allow write: if isAdmin();
     }
     match /writingTests/{docId} {
-      allow read: if request.auth != null;
+      allow read: if isStaff();
       allow write: if isAdmin();
     }
     match /fullmockTests/{docId} {
-      allow read: if request.auth != null;
+      allow read: if isStaff();
       allow write: if isAdmin();
     }
     match /mockTests/{docId} {
-      allow read: if request.auth != null;
+      allow read: if isStaff();
       allow write: if isAdmin();
     }
 
-    // ─── Test results: students create their own, read their own; staff read all ───
+    // ─── Test results: students read their own, staff read all. Reading,
+    //     listening and full mock are marked and written by the mockTest Cloud
+    //     Function; an essay has no answer key and is written by the student ───
     match /resultsReading/{docId} {
-      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }
     match /resultsListening/{docId} {
-      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }
@@ -106,7 +108,6 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /resultFullmock/{docId} {
-      allow create: if request.auth != null && isOwnNewResult();
       allow read: if isOwnResult() || isStaff();
       allow update, delete: if isAdmin();
     }
@@ -144,6 +145,11 @@ service cloud.firestore {
         && request.resource.data.get('part', 1) is int
         && (request.resource.data.get('startedAt', null) == null || request.resource.data.startedAt is int);
       allow delete: if isAdmin();
+    }
+
+    // ─── Which PINs a student has given: Cloud Functions only ───
+    match /testAccess/{docId} {
+      allow read, write: if false;
     }
 
     // ─── AI feedback: written server-side by Cloud Functions (admin SDK) ───

@@ -18,9 +18,9 @@
 // message, so a double-click or an impatient resend never spams the chat and
 // a bot learns nothing from the reply.
 
-import admin from "firebase-admin";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { db, FieldValue, Timestamp } from "./firebase.js";
 
 const ALLOWED_ORIGINS = new Set([
   "https://yescenter.uz",
@@ -33,8 +33,7 @@ export const MAX_TEST_MS = 6 * 60 * 60 * 1000; // a token is good for one sittin
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
-const db = () => admin.firestore();
-const col = () => db().collection("leadGuard");
+const col = () => db.collection("leadGuard");
 
 /** Origin check + CORS headers. Returns false (and answers) when refused. */
 export function allowOrigin(req, res) {
@@ -134,8 +133,8 @@ export async function spendNonce(nonce) {
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(nonce)) return false;
   try {
     await col().doc(`n_${nonce}`).create({
-      at: admin.firestore.FieldValue.serverTimestamp(),
-      expireAt: admin.firestore.Timestamp.fromMillis(Date.now() + MAX_TEST_MS + HOUR),
+      at: FieldValue.serverTimestamp(),
+      expireAt: Timestamp.fromMillis(Date.now() + MAX_TEST_MS + HOUR),
     });
     return true;
   } catch (err) {
@@ -157,7 +156,7 @@ export async function releaseNonce(nonce) {
 export async function hit(key, limits, { record = true } = {}) {
   const ref = col().doc(key);
   const longest = Math.max(...limits.map((l) => l.ms));
-  return db().runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const now = Date.now();
     const times = (snap.exists ? snap.get("t") || [] : []).filter((t) => now - t < longest);
@@ -166,7 +165,7 @@ export async function hit(key, limits, { record = true } = {}) {
       times.push(now);
       tx.set(ref, {
         t: times.slice(-50),
-        expireAt: admin.firestore.Timestamp.fromMillis(now + longest),
+        expireAt: Timestamp.fromMillis(now + longest),
       });
     }
     return fits;
@@ -187,6 +186,8 @@ export const LIMITS = {
   noticesPerStudent: [{ ms: HOUR, max: 20 }, { ms: DAY, max: 40 }],
   // signed-in students: links that connect the Daily Plan bot
   linkCodesPerStudent: [{ ms: HOUR, max: 15 }],
+  // signed-in students: wrong PINs for a mock test
+  wrongPins: [{ ms: 10 * 60 * 1000, max: 10 }, { ms: DAY, max: 40 }],
   // the whole site: a flood never buries the chat
   leadsSiteWide: [{ ms: HOUR, max: 40 }, { ms: DAY, max: 300 }],
 };

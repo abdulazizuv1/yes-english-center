@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { collection, query, where, getDocs, getCountFromServer, orderBy, limit, startAfter, or, doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, getCountFromServer, orderBy, limit, startAfter, or, doc, setDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { aiBandMap, computeProgress, convertToIELTS, fullmockBands, resultDate } from './progress';
 import { PART_NAME, coverageOf, isEmptyResult, sittingsOf } from './coverage';
+import { fetchTestList, keptList } from './testList';
 
 export { convertToIELTS };
 
@@ -31,13 +32,6 @@ const COLLECTIONS = {
   fullmock: 'resultFullmock',
 };
 
-const TEST_COLLECTIONS = {
-  listening: 'listeningTests',
-  reading: 'readingTests',
-  writing: 'writingTests',
-  fullmock: 'fullmockTests',
-};
-
 /* ─── Shared timestamp helpers ─── */
 function tsOf(r) {
   return resultDate(r) || new Date(0);
@@ -47,10 +41,7 @@ function byNewest(a, b) {
   return tsOf(b) - tsOf(a);
 }
 
-/* ─── Test title resolution with module-level cache ───
-   Titles come from a handful of test docs, so fetch each test doc at most
-   once per session instead of once per result row. */
-const titleCache = new Map(); // "type:testId" -> title string
+/* ─── Test titles ─── */
 
 export function fallbackTitle(type, testId) {
   const num = numberFromId(testId) ?? '';
@@ -108,32 +99,17 @@ async function resolveDisplayTitles(results) {
     }
   });
 
-  // listening/writing use the test doc title — batch-fetch unique uncached ids
-  const pending = new Map(); // cacheKey -> {type, testId}
-  results.forEach(r => {
-    if ((r.type === 'listening' || r.type === 'writing') && r.testId) {
-      const key = `${r.type}:${r.testId}`;
-      if (!titleCache.has(key)) pending.set(key, { type: r.type, testId: r.testId });
-    }
-  });
-
-  await Promise.all([...pending.values()].map(async ({ type, testId }) => {
-    const key = `${type}:${testId}`;
-    try {
-      const snap = await getDoc(doc(db, TEST_COLLECTIONS[type], testId));
-      const data = snap.exists() ? snap.data() : null;
-      titleCache.set(key, displayTestName({ id: testId, ...(data || {}) }, type));
-    } catch (err) {
-      console.error(`Failed to fetch ${type} test title for ${testId}:`, err);
-      titleCache.set(key, fallbackTitle(type, testId));
-    }
+  // listening and writing go by the title of the test itself
+  await Promise.all(['listening', 'writing'].map(async (type) => {
+    const rows = results.filter(r => r.type === type && r.testId);
+    if (!rows.length) return;
+    const tests = await fetchTestList(type).catch(err => {
+      console.error(`Failed to fetch the ${type} test titles:`, err);
+      return keptList(type) || [];
+    });
+    const titles = new Map(tests.map(t => [t.id, displayTestName(t, type)]));
+    rows.forEach(r => { r.displayTitle = titles.get(r.testId) || fallbackTitle(type, r.testId); });
   }));
-
-  results.forEach(r => {
-    if ((r.type === 'listening' || r.type === 'writing') && r.testId) {
-      r.displayTitle = titleCache.get(`${r.type}:${r.testId}`);
-    }
-  });
 }
 
 /* ─── A student's own results ───
@@ -230,34 +206,28 @@ export function useResultsByTest(userId, type) {
   return { byTest, aiBands, loading, error };
 }
 
-/* ─── Hook: tests for a skill ─── */
+/* ─── Hook: tests for a skill ───
+   The list kept on this computer shows at once, the fresh one replaces it.
+   `error` only when there is nothing to show at all. */
 export function useTests(type) {
-  const [tests, setTests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState({ type: null, tests: NONE, error: false });
 
   useEffect(() => {
-    if (!type) return;
-    const col = TEST_COLLECTIONS[type];
-    if (!col) return;
+    if (!COLLECTIONS[type]) return;
     let cancelled = false;
-    (async () => {
-      setTests([]);
-      setLoading(true);
-      try {
-        const snap = await getDocs(collection(db, col));
-        const arr = [];
-        snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-        arr.sort(byTestNumber);
-        if (!cancelled) { setTests(arr); setLoading(false); }
-      } catch (err) {
+    fetchTestList(type)
+      .then(list => { if (!cancelled) setState({ type, tests: [...list].sort(byTestNumber), error: false }); })
+      .catch(err => {
         console.error(`Failed to fetch ${type} tests:`, err);
-        if (!cancelled) { setTests([]); setLoading(false); }
-      }
-    })();
+        if (!cancelled) setState({ type, tests: NONE, error: true });
+      });
     return () => { cancelled = true; };
   }, [type]);
 
-  return { tests, loading };
+  const kept = useMemo(() => (keptList(type) || []).sort(byTestNumber), [type]);
+  const fresh = state.type === type && !state.error;
+  const tests = fresh ? state.tests : kept;
+  return { tests, loading: state.type !== type && !kept.length, error: state.type === type && state.error && !kept.length };
 }
 
 /* ─── Admin: every student's results, a page at a time ───

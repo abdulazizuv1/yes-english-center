@@ -18,57 +18,26 @@ import {
   reviewFromStored,
   reviewSummary,
   scoreNotice,
-} from "../engine/index.js?v=3.12";
+} from "../engine/index.js?v=3.13";
+import { callTests } from "../engine/api.js?v=3.13";
 
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// Cache for test structures - now supports multiple tests
-let testStructureCache = {};
-
-// Load test structure from Firestore based on testId
-async function loadTestStructure(testId) {
-  // Return cached version if available
-  if (testStructureCache[testId]) {
-    return testStructureCache[testId];
-  }
-  
-  try {
-    const docRef = doc(db, "listeningTests", testId);
-    const docSnap = await getDoc(docRef);
-    
-    if (docSnap.exists()) {
-      const data = docSnap.data();
-      let testStructure = null;
-      
-      // Extract sections from different structures
-      if (data.sections && Array.isArray(data.sections)) {
-        testStructure = { sections: data.sections };
-      } else if (data.parts && data.parts.sections && Array.isArray(data.parts.sections)) {
-        testStructure = { sections: data.parts.sections };
-      } else if (data.parts && Array.isArray(data.parts)) {
-        testStructure = { sections: data.parts };
-      }
-      
-      // Cache the loaded structure
-      testStructureCache[testId] = testStructure;
-      return testStructure;
-    } else {
-      console.error(`❌ Test document not found for testId: ${testId}`);
-      return null;
-    }
-  } catch (error) {
-    console.error(`❌ Error loading test structure for ${testId}:`, error);
-    return null;
-  }
+// The questions behind this result. The server gives them, with their answers,
+// only to the student whose result it is and to staff.
+async function loadTestStructure(resultId) {
+  const { test } = await callTests(getAuth(app), { action: "review", type: "listening", resultId });
+  const sections = test?.sections || test?.parts?.sections || test?.parts;
+  return Array.isArray(sections) ? { sections } : null;
 }
 
 /* Canonical items for a test, straight from the engine — the same
    normalizer the test page uses, so every question kind the students can
    answer (including drag & drop and map labelling) appears in the review. */
 function itemsForTest(testStructure) {
-  const sections = testStructure?.sections || testStructure?.parts?.sections || [];
+  const sections = testStructure?.sections || [];
   repairListeningIds(sections);
   return sections.flatMap((section) => normalizeListeningSection(section));
 }
@@ -104,7 +73,7 @@ onAuthStateChanged(auth, async (user) => {
       }
       
       showCelebration();
-      setTimeout(() => renderResult(data), 1000);
+      setTimeout(() => renderResult(data, resultId), 1000);
     } else {
       alert("Result document not found.");
       console.error(`❌ Result document not found for ID: ${resultId}`);
@@ -126,7 +95,7 @@ function showCelebration() {
   }
 }
 
-async function renderResult(data) {
+async function renderResult(data, resultId) {
   
   const emailEl = document.getElementById("email");
   const scoreEl = document.getElementById("score");
@@ -144,7 +113,7 @@ async function renderResult(data) {
     // Results outlive tests — a deleted test must not break the review,
     // so fall back to the answer keys stored with the result itself.
     let rows;
-    const testStructure = await loadTestStructure(data.testId).catch(() => null);
+    const testStructure = await loadTestStructure(resultId).catch(() => null);
     const items = testStructure ? itemsForTest(testStructure) : [];
     const hasKeys = Object.keys(data.correctAnswers || {}).length > 0;
     if (items.length && hasKeys) {

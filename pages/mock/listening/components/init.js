@@ -16,33 +16,32 @@
 //     and skip ahead; a stopwatch counts the time spent; "Clear all" starts
 //     the test again. No time limit.
 // Both finish the same way and save the same result.
-import { listeningState } from "./state.js?v=3.12";
-import { buildParts, buildTracks, partOfQuestion } from "./questions.js?v=3.12";
-import { loadSession, saveSession, saveOnLeave, sessionKey, clearSession } from "./session.js?v=3.12";
-import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.12";
-import { buildFooter, updateFooter, markPlayingPart } from "./nav.js?v=3.12";
-import { initMarks } from "./marks.js?v=3.12";
-import { startClock, startStopwatch } from "./timer.js?v=3.12";
+import { listeningState } from "./state.js?v=3.13";
+import { buildParts, buildTracks, partOfQuestion } from "./questions.js?v=3.13";
+import { loadSession, saveSession, saveOnLeave, savedSession, clearSession } from "./session.js?v=3.13";
+import { renderPart, questionEl, qIdFromTarget } from "./render.js?v=3.13";
+import { buildFooter, updateFooter, markPlayingPart } from "./nav.js?v=3.13";
+import { initMarks } from "./marks.js?v=3.13";
+import { startClock, startStopwatch } from "./timer.js?v=3.13";
 import {
   createPlayer, measureTracks, playTestTone, lengthsKnown,
   remaining, recordingLength, recordingOver, started, CHECK_MS,
-} from "./audio.js?v=3.12";
-import { storeAll } from "./audioStore.js?v=3.12";
-import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.12";
-import { initChrome, applySettings, initVolume, banner } from "./chrome.js?v=3.12";
-import { onAnswerChange } from "./engineCtx.js?v=3.12";
-import { initPlayerControls } from "./controls.js?v=3.12";
-import { initClear } from "./clear.js?v=3.12";
-import { forgetAll } from "./audioStore.js?v=3.12";
-import { enterStage, listeningData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.12";
-import { initLeave } from "../../engine/leave.js?v=3.12";
-import { startPresence } from "../../engine/presence.js?v=3.12";
+} from "./audio.js?v=3.13";
+import { storeAll } from "./audioStore.js?v=3.13";
+import { createSubmitter, confirmFinish, buildPayload } from "./submit.js?v=3.13";
+import { initChrome, applySettings, initVolume, banner } from "./chrome.js?v=3.13";
+import { onAnswerChange } from "./engineCtx.js?v=3.13";
+import { initPlayerControls } from "./controls.js?v=3.13";
+import { initClear } from "./clear.js?v=3.13";
+import { forgetAll } from "./audioStore.js?v=3.13";
+import { enterStage, listeningData, partTestId, completeStage, stageNumber, STAGES } from "../../full/flow.js?v=3.13";
+import { openTest } from "../../engine/openTest.js?v=3.13";
+import { initLeave } from "../../engine/leave.js?v=3.13";
+import { startPresence } from "../../engine/presence.js?v=3.13";
 
 // staff who sit tests without a clock
 const UNTIMED = new Set(["alisher@yescenter.uz"]);
-const TEST_CACHE = (testId) => `ielts-listening:v2:test:${testId}`;
 const ROLE_CACHE = (uid) => `ielts-listening:v2:role:${uid}`;
-const LOAD_TIMEOUT_MS = 10000;
 const ROLE_TIMEOUT_MS = 5000;
 
 // Is this an admin account? The answer is remembered on this computer, so
@@ -70,56 +69,6 @@ function showLoadError(message) {
   el.querySelector("p").textContent = message;
   el.hidden = false;
   document.body.classList.remove("loading");
-}
-
-function waitForPin(correctPin) {
-  return new Promise((resolve) => {
-    const modal = document.getElementById("pinModal");
-    const input = document.getElementById("pinInput");
-    const error = document.getElementById("pinError");
-    modal.hidden = false;
-    input.focus();
-    const attempt = () => {
-      if (input.value.trim() === String(correctPin)) {
-        modal.hidden = true;
-        resolve();
-      } else {
-        error.hidden = false;
-        input.value = "";
-        input.focus();
-      }
-    };
-    document.getElementById("pinConfirm").addEventListener("click", attempt);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") attempt(); });
-  });
-}
-
-function readCachedTest(testId) {
-  try { return JSON.parse(localStorage.getItem(TEST_CACHE(testId)) || "null"); } catch { return null; }
-}
-
-function cacheTest(testId, data) {
-  try { localStorage.setItem(TEST_CACHE(testId), JSON.stringify({ data, cachedAt: Date.now() })); } catch { /* optional */ }
-}
-
-async function fetchTest(deps, testId, hasSitting) {
-  const cached = readCachedTest(testId);
-  // mid-sitting, the copy on this computer wins: it opens with no internet,
-  // and the test cannot shift under the student if someone edits it
-  if (hasSitting && cached?.data) return cached.data;
-  try {
-    const snap = await Promise.race([
-      deps.getDoc(deps.doc(deps.db, "listeningTests", testId)),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), LOAD_TIMEOUT_MS)),
-    ]);
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    cacheTest(testId, data);
-    return data;
-  } catch (err) {
-    if (cached?.data) return cached.data;
-    throw err;
-  }
 }
 
 export async function initListeningTest(deps) {
@@ -173,14 +122,22 @@ export async function initListeningTest(deps) {
     document.getElementById("modeTag").hidden = false;
   }
 
-  let hadSitting = false;
-  try { hadSitting = !!localStorage.getItem(sessionKey(user.uid, listeningState.testId)); } catch { /* no storage */ }
+  const submitter = createSubmitter(deps);
+  const saved = savedSession(user.uid, listeningState.testId);
+  // a sitting already submitted (maybe still waiting for internet) resumes
+  // sending instead of reopening the questions
+  if (saved?.finished) {
+    loadSession(user.uid, listeningState.testId);
+    document.body.classList.remove("loading");
+    submitter.send();
+    return;
+  }
 
   let data;
   if (fullmock) {
     let gate;
     try {
-      gate = await enterStage(deps, user.uid, fullmock, "listening");
+      gate = await enterStage(auth, user.uid, fullmock, "listening");
     } catch (err) {
       showLoadError(err?.code === "not-found"
         ? "This test could not be found."
@@ -191,7 +148,7 @@ export async function initListeningTest(deps) {
     data = listeningData(gate.test);
   } else {
     try {
-      data = await fetchTest(deps, listeningState.testId, hadSitting);
+      data = await openTest(auth, { type: "listening", testId: listeningState.testId, sitting: saved });
     } catch {
       showLoadError("The test could not be loaded. Check the internet connection and refresh the page.");
       return;
@@ -219,22 +176,8 @@ export async function initListeningTest(deps) {
   const session = loadSession(user.uid, listeningState.testId);
   if (session.part >= parts.length) session.part = 0;
 
-  const submitter = createSubmitter(deps);
-
-  // a sitting already submitted (maybe still waiting for internet) resumes
-  // sending instead of reopening the questions
-  if (session.finished) {
-    document.body.classList.remove("loading");
-    submitter.send();
-    return;
-  }
-
-  if (!fullmock && data.accessPin && !session.pinOk) {
-    document.body.classList.remove("loading");
-    await waitForPin(data.accessPin);
-    session.pinOk = true;
-    saveSession();
-  }
+  session.pinOk = true;   // the server gives a test with a PIN only after the PIN
+  saveSession();
 
   start(session, submitter);
 }
@@ -461,16 +404,12 @@ function start(session, submitter) {
   storeRecording();
 }
 
-// The full mock's listening part is over: its result joins the full mock's
+// The full mock's listening part is over: its answers join the full mock's
 // sitting, the stored recording is let go, and reading opens.
 function handOff() {
-  const p = buildPayload();
   const next = completeStage(listeningState.user.uid, listeningState.fullmock, "listening", {
-    score: p.score,
-    total: p.total,
-    timeSpent: p.timeSpent,
-    answers: p.answers,
-    correctAnswers: p.correctAnswers,
+    answers: listeningState.session.answers,
+    timeSpent: buildPayload().timeSpent,
   });
   clearSession();
   forgetAll(listeningState.tracks.map((t) => t.url));
