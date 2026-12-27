@@ -60,7 +60,7 @@ The main app uses a module orchestrator pattern. Each module has a single respon
 | `language/` | i18n for English / Russian / Uzbek |
 | `swiper/` | Swiper carousel configuration |
 | `callback/` | Contact form → `submitContactForm` Cloud Function |
-| `level-test/` | The landing's free 20-question CEFR test (`#level-test`, after `#results`): questions in `questions.js`, en/ru/uz words and per-level copy in `i18n.js`, the sitting in localStorage; the result page is the static `<dialog id="levelResult">`, whose form sends a consultation request to `submitLevelTest`. Answers are re-scored on the server (`functions/levelTest.js` holds the key — keep both in step) |
+| `level-test/` | The landing's free 20-question CEFR test (`#level-test`, after `#results`): questions in `questions.js`, en/ru/uz words and per-level copy in `i18n.js`, the sitting in localStorage; the result page is the static `<dialog id="levelResult">`, whose form sends a consultation request to `submitLevelTest`. Answers are re-scored on the server (`functions/levelTest.js` holds a key per version of the questions: after changing them raise `TEST_VERSION` in `questions.js`, add the new key there under that number, and deploy the functions before the site) |
 | `utils/` | Shared helpers, performance tracking |
 
 ### Cloud Functions (`functions/index.js`)

@@ -4,11 +4,24 @@
 // whatever a modified page claims. Keep in step with
 // src/modules/level-test/questions.js.
 
-const KEY = [
-  "B", "B", "C", "B", "B", "B", "A",        // 1–7   grammar
-  "A", "A", "B", "A", "A", "A", "A",        // 8–14  vocabulary
-  "C", "T", "F", "T", "NG", "B",            // 15–20 reading
-];
+// One key per version of the questions (TEST_VERSION there). An older one
+// stays for visitors whose page still shows the older questions; a page that
+// names no version is from before there were any, so it is the first.
+const KEYS = {
+  1: [
+    "B", "B", "C", "B", "B", "B", "A",      // 1–7   grammar
+    "A", "A", "B", "A", "A", "A", "A",      // 8–14  vocabulary
+    "C", "T", "F", "T", "NG", "B",          // 15–20 reading
+  ],
+  2: [                                      // 27 December 2026
+    "C", "A", "D", "B", "C", "D", "A",
+    "D", "B", "C", "A", "D", "B", "C",
+    "D", "T", "F", "T", "NG", "C",
+  ],
+};
+const TOTAL = 20;
+
+const keyOf = (version) => (Object.hasOwn(KEYS, version) ? KEYS[version] : KEYS[1]);
 
 const PARTS = [
   { id: "grammar", from: 0, to: 7 },
@@ -28,9 +41,9 @@ export const LEVELS = [
 
 /** Raw answers → null when malformed, else the clean array (null = skipped). */
 export function cleanAnswers(value) {
-  if (!Array.isArray(value) || value.length !== KEY.length) return null;
+  if (!Array.isArray(value) || value.length !== TOTAL) return null;
   const out = [];
-  for (let i = 0; i < KEY.length; i++) {
+  for (let i = 0; i < TOTAL; i++) {
     const a = value[i];
     if (a === null || a === "") { out.push(null); continue; }
     if (!CHOICES(i).includes(a)) return null;
@@ -39,8 +52,9 @@ export function cleanAnswers(value) {
   return out;
 }
 
-export function scoreAnswers(answers) {
-  const right = answers.map((a, i) => a === KEY[i]);
+export function scoreAnswers(answers, version) {
+  const key = keyOf(version);
+  const right = answers.map((a, i) => a === key[i]);
   const score = right.filter(Boolean).length;
   const level = [...LEVELS].reverse().find((l) => score >= l.min);
   const parts = Object.fromEntries(PARTS.map((p) => [
@@ -48,5 +62,5 @@ export function scoreAnswers(answers) {
     { score: right.slice(p.from, p.to).filter(Boolean).length, total: p.to - p.from },
   ]));
   const answered = answers.filter((a) => a !== null).length;
-  return { score, total: KEY.length, level, parts, answered };
+  return { score, total: TOTAL, level, parts, answered };
 }

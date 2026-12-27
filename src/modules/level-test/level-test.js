@@ -19,15 +19,15 @@
  * @module level-test/level-test
  */
 
-import { QUESTIONS, PARTS, PASSAGE, choiceValue, score } from './questions.js?v=20261216';
-import { T, LEVEL_COPY } from './i18n.js?v=20261216';
-import { getCurrentLanguage } from '../language/language.js?v=20261216';
-import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261216';
+import { QUESTIONS, PARTS, PASSAGE, TEST_VERSION, choiceValue, score } from './questions.js?v=20261227';
+import { T, LEVEL_COPY } from './i18n.js?v=20261227';
+import { getCurrentLanguage } from '../language/language.js?v=20261227';
+import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261227';
 
 const ENDPOINT = 'https://us-central1-yes-english-center.cloudfunctions.net/submitLevelTest';
 const TELEGRAM = 'https://t.me/yescenter_uz';
 const PHONE = { href: 'tel:+998972717772', label: '+998 (97) 271 77 72' };
-const STORE = 'yes-level-test:v1';
+const STORE = `yes-level-test:v${TEST_VERSION}`;  // answers belong to one set of questions
 const LEAD_STORE = 'yes-level-lead:v1';
 const MIN_TEST_MS = 46 * 1000;               // the server's MIN_TEST_MS, plus a margin
 const LEAD_MEMORY_MS = 12 * 60 * 60 * 1000;  // the server's one-lead-per-phone window
@@ -506,6 +506,7 @@ async function submitLead(form) {
     const body = {
       action: 'submit',
       token: state.token,
+      test: TEST_VERSION,
       answers: state.answers,
       name,
       phone,

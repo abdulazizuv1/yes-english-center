@@ -3,9 +3,9 @@
  * Provides offline support and caching
  */
 
-const CACHE_NAME = 'yes-english-center-v17';
-const STATIC_CACHE = 'yes-static-v17';
-const DYNAMIC_CACHE = 'yes-dynamic-v17';
+const CACHE_NAME = 'yes-english-center-v18';
+const STATIC_CACHE = 'yes-static-v18';
+const DYNAMIC_CACHE = 'yes-dynamic-v18';
 // The mock tests (reading, listening, writing and the full mock that runs
 // them in turn) must reopen after a refresh with no internet, so their own
 // files (and the Firebase SDK they import) are kept here. Network first:

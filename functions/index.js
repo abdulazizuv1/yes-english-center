@@ -772,7 +772,7 @@ export const submitContactForm = onRequest(async (req, res) => {
 // The landing page's free level test (src/modules/level-test/).
 //   { action: "start" }  → { token }: a signed start token, asked for when
 //                           the visitor starts the test
-//   { action: "submit", token, answers[20], name, phone, goal, lang, website }
+//   { action: "submit", token, test, answers[20], name, phone, goal, lang, website }
 //                        → the lead goes to the Telegram chat with the level
 //                           scored HERE from the raw answers
 // The token is accepted only after the test has run for a while and only
@@ -814,7 +814,7 @@ export const submitLevelTest = onRequest(async (req, res) => {
     // one lead per sitting: a replayed token is answered like a repeat
     if (!(await spendNonce(token.nonce))) return res.json({ success: true, duplicate: true });
 
-    const r = scoreAnswers(answers);
+    const r = scoreAnswers(answers, body.test);
     const minutes = Math.max(1, Math.round(token.age / 60000));
     let message = `🎯 <b>Тест уровня: новая заявка</b>\n`;
     message += `━━━━━━━━━━━━━━━━━━━━\n`;

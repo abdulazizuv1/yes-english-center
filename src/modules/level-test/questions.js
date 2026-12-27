@@ -7,12 +7,14 @@
  * @module level-test/questions
  */
 
+/** Raise it with every change to the questions, and add the key to the server. */
+export const TEST_VERSION = 2;
+
 export const PASSAGE = {
-  title: 'The Forgetting Curve',
+  title: 'How to Remember More',
   paragraphs: [
-    'In the 1880s, German psychologist Hermann Ebbinghaus memorised lists of meaningless syllables and tested himself at intervals. His finding was striking: within twenty-four hours, people forget roughly seventy percent of new information unless they review it. He called this decline the “forgetting curve”.',
-    'The curve, however, can be flattened. Each time material is reviewed, the memory trace becomes stronger and the rate of forgetting slows. Crucially, reviews work best when they are spaced out — a short review one day later, then three days later, then a week later — rather than massed into a single long session. This technique, known as spaced repetition, is now built into many language-learning apps.',
-    'Ebbinghaus also discovered that meaningful material is far easier to retain: he needed roughly ten times more effort to memorise nonsense syllables than verses of poetry. The lesson for students is simple — understand first, memorise second, and review little and often.',
+    'In the 1880s, German psychologist Hermann Ebbinghaus learned lists of meaningless syllables and tested his own memory. He found that without review, people forget about 70% of new information within 24 hours. He also noticed that meaningful material, such as poetry, was about ten times easier to learn.',
+    'The good news is that each review makes a memory stronger, and short reviews spread over several days work better than one long session. This method, called spaced repetition, is now used in many language-learning apps. The advice for students is simple: understand first, memorise second, and review little and often.',
   ],
 };
 
@@ -23,37 +25,37 @@ export const PARTS = [
   {
     id: 'grammar',
     questions: [
-      mc('She ___ to the gym three times a week.', ['go', 'goes', 'going', 'is go'], 'B'),
-      mc('If I ___ more time, I would learn another language.', ['have', 'had', 'will have', 'would have'], 'B'),
-      mc('By the time we arrived, the film ___.', ['already started', 'has already started', 'had already started', 'was already starting'], 'C'),
-      mc('I’m not used to ___ up so early.', ['get', 'getting', 'got', 'have got'], 'B'),
-      mc('The report ___ by the manager yesterday.', ['reviewed', 'was reviewed', 'has reviewed', 'is reviewing'], 'B'),
-      mc('Hardly ___ the house when it started to rain.', ['I had left', 'had I left', 'I left', 'did I leave'], 'B'),
-      mc('You ___ have told me earlier — now it’s too late.', ['should', 'must', 'can', 'would'], 'A'),
+      mc('She ___ to the gym three times a week.', ['go', 'is going', 'goes', 'going'], 'C'),
+      mc('If I ___ more time, I would learn another language.', ['had', 'have', 'will have', 'would have'], 'A'),
+      mc('By the time we arrived, the concert ___.', ['already starts', 'has already started', 'will already start', 'had already started'], 'D'),
+      mc('I’m used to ___ up early.', ['get', 'getting', 'got', 'have got'], 'B'),
+      mc('The project ___ by the manager yesterday.', ['approved', 'has approved', 'was approved', 'is approving'], 'C'),
+      mc('Hardly ___ home when my friends called with good news.', ['I had got', 'I got', 'did I get', 'had I got'], 'D'),
+      mc('You ___ have come to the party. It was great fun!', ['should', 'can', 'shall', 'need'], 'A'),
     ],
   },
   {
     id: 'vocabulary',
     questions: [
-      mc('Good editors always ___ attention to detail.', ['pay', 'give', 'make', 'put'], 'A'),
-      mc('His instructions were so ___ that nobody knew what to do.', ['vague', 'vivid', 'valid', 'vast'], 'A'),
-      mc('Choose the closest meaning of “enormous”.', ['tiny', 'huge', 'ordinary', 'narrow'], 'B'),
-      mc('The new medicine was a real ___ for cancer treatment.', ['breakthrough', 'breakdown', 'breakout', 'break-in'], 'A'),
-      mc('He’s very ___ — he always keeps his promises.', ['reliable', 'reliant', 'relieved', 'relative'], 'A'),
-      mc('The new rules will ___ effect next month.', ['take', 'make', 'bring', 'hold'], 'A'),
-      mc('We had to ___ the meeting until Friday because the CEO was ill.', ['put off', 'put up', 'put on', 'put out'], 'A'),
+      mc('Good editors always ___ attention to detail.', ['make', 'put', 'do', 'pay'], 'D'),
+      mc('Her instructions were so ___ that everyone knew exactly what to do.', ['vague', 'precise', 'previous', 'precious'], 'B'),
+      mc('Choose the closest meaning of “enormous”.', ['tiny', 'ordinary', 'huge', 'narrow'], 'C'),
+      mc('The discovery was a real ___ in solar energy research.', ['breakthrough', 'breakout', 'breakaway', 'breakpoint'], 'A'),
+      mc('He’s very ___. He always keeps his promises.', ['reliant', 'relieved', 'relative', 'reliable'], 'D'),
+      mc('The new timetable will ___ effect next month.', ['make', 'take', 'bring', 'hold'], 'B'),
+      mc('We decided to ___ the picnic until Sunday so that more friends could join us.', ['put up', 'put on', 'put off', 'put out'], 'C'),
     ],
   },
   {
     id: 'reading',
     passage: true,
     questions: [
-      mc('Without review, roughly how much new information is forgotten within 24 hours?', ['about 30%', 'about 50%', 'about 70%', 'almost none'], 'C'),
-      tfng('Ebbinghaus ran his memory experiments in the 19th century.', 'T'),
-      tfng('Ebbinghaus found poetry more difficult to memorise than nonsense syllables.', 'F'),
-      tfng('According to the passage, spaced reviews work better than one long study session.', 'T'),
-      tfng('Ebbinghaus’s research received funding from a German university.', 'NG'),
-      mc('What is the writer’s main advice in the final paragraph?', ['Memorise everything in one session', 'Understand the material before memorising it', 'Avoid learning meaningless material', 'Review only once a week'], 'B'),
+      mc('Without review, how much new information do people forget within 24 hours?', ['about 30%', 'about 50%', 'almost none', 'about 70%'], 'D'),
+      tfng('Ebbinghaus did his memory experiments in the 19th century.', 'T'),
+      tfng('Ebbinghaus found poetry harder to learn than meaningless syllables.', 'F'),
+      tfng('Several short reviews work better than one long study session.', 'T'),
+      tfng('A German university paid for Ebbinghaus’s research.', 'NG'),
+      mc('What is the writer’s main advice in the final paragraph?', ['Memorise everything in one session', 'Review only once a week', 'Understand the material before memorising it', 'Study only with language apps'], 'C'),
     ],
   },
 ];
