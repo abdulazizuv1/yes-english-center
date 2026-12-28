@@ -178,8 +178,9 @@ export const LIMITS = {
   attemptsPerIp: [{ ms: 10 * 60 * 1000, max: 12 }, { ms: HOUR, max: 30 }],
   // start tokens from one address
   tokensPerIp: [{ ms: HOUR, max: 20 }, { ms: DAY, max: 60 }],
-  // leads that reach Telegram from one address
-  leadsPerIp: [{ ms: 2 * 60 * 1000, max: 1 }, { ms: DAY, max: 3 }],
+  // leads that reach Telegram from one address. One address is often many
+  // people: a shared Wi-Fi, or everyone behind one mobile operator
+  leadsPerIp: [{ ms: 2 * 60 * 1000, max: 1 }, { ms: DAY, max: 15 }],
   // one lead per phone number per 12 hours
   leadsPerPhone: [{ ms: 12 * HOUR, max: 1 }],
   // signed-in students: Telegram notices about finished tests and feedback
