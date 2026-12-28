@@ -9,9 +9,9 @@
  *
  * @module stage/weld
  */
-import { clamp, mix, smooth, span } from './math.js?v=20261228';
-import { inWord } from './swarm.js?v=20261228';
-import { SEAM } from './shaders.js?v=20261228';
+import { clamp, mix, smooth, span } from './math.js?v=20261228b';
+import { inWord } from './swarm.js?v=20261228b';
+import { SEAM } from './shaders.js?v=20261228b';
 
 const HEAL = 1.05;                     // seconds the seam needs for the whole word
 const CRACK = 0.4;                     // …and to run back

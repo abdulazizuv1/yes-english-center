@@ -8,21 +8,21 @@
 
 // Firebase imports
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { firebaseConfig } from "../config.js?v=20261228";
+import { firebaseConfig } from "../config.js?v=20261228b";
 
 // Module imports
-import * as Auth from './modules/auth/auth.js?v=20261228';
-import * as AuthUI from './modules/auth/auth-ui.js?v=20261228';
-import * as DataLoader from './modules/data/data-loader.js?v=20261228';
-import * as UIRenderer from './modules/ui/renderer.js?v=20261228';
-import * as Skeleton from './modules/ui/skeleton.js?v=20261228';
-import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261228';
-import * as Language from './modules/language/language.js?v=20261228';
-import * as Helpers from './modules/utils/helpers.js?v=20261228';
-import * as Callback from './modules/callback/callback.js?v=20261228';
-import * as Performance from './modules/utils/performance.js?v=20261228';
-import * as LevelTest from './modules/level-test/level-test.js?v=20261228';
-import * as Motion from './modules/ui/motion.js?v=20261228';
+import * as Auth from './modules/auth/auth.js?v=20261228b';
+import * as AuthUI from './modules/auth/auth-ui.js?v=20261228b';
+import * as DataLoader from './modules/data/data-loader.js?v=20261228b';
+import * as UIRenderer from './modules/ui/renderer.js?v=20261228b';
+import * as Skeleton from './modules/ui/skeleton.js?v=20261228b';
+import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261228b';
+import * as Language from './modules/language/language.js?v=20261228b';
+import * as Helpers from './modules/utils/helpers.js?v=20261228b';
+import * as Callback from './modules/callback/callback.js?v=20261228b';
+import * as Performance from './modules/utils/performance.js?v=20261228b';
+import * as LevelTest from './modules/level-test/level-test.js?v=20261228b';
+import * as Motion from './modules/ui/motion.js?v=20261228b';
 
 /**
  * Application State

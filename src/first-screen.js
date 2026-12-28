@@ -11,10 +11,10 @@
  *
  * @module first-screen
  */
-import { initLanguageOnLoad, initLanguageSwitchers } from './modules/language/language.js?v=20261228';
-import { initSmoothScroll } from './modules/ui/smooth-scroll.js?v=20261228';
-import { initMotion } from './modules/ui/motion.js?v=20261228';
-import { hideLoader, wait } from './modules/utils/helpers.js?v=20261228';
+import { initLanguageOnLoad, initLanguageSwitchers } from './modules/language/language.js?v=20261228b';
+import { initSmoothScroll } from './modules/ui/smooth-scroll.js?v=20261228b';
+import { initMotion } from './modules/ui/motion.js?v=20261228b';
+import { hideLoader, wait } from './modules/utils/helpers.js?v=20261228b';
 
 /** The longest the loader may stay, counted from the click that led here. */
 const PATIENCE = 2600;
@@ -30,7 +30,7 @@ const script = (src) => new Promise((resolve) => {
 
 let rest = null;
 function bringTheRest() {
-  rest ??= script('/vendor/swiper/swiper-bundle.min.js?v=12.1.2').then(() => import('./main.js?v=20261228'));
+  rest ??= script('/vendor/swiper/swiper-bundle.min.js?v=12.1.2').then(() => import('./main.js?v=20261228b'));
   return rest;
 }
 

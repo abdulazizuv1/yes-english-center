@@ -10,9 +10,9 @@
  *
  * @module data/public-lists
  */
-import { firebaseConfig } from '../../../config.js?v=20261228';
-import { getFromCache } from '../cache/indexeddb.js?v=20261228';
-import { wait } from '../utils/helpers.js?v=20261228';
+import { firebaseConfig } from '../../../config.js?v=20261228b';
+import { getFromCache } from '../cache/indexeddb.js?v=20261228b';
+import { wait } from '../utils/helpers.js?v=20261228b';
 
 const ADDRESS = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
 const LISTS = ['groups', 'results', 'feedbacks'];       // also their names in the cache

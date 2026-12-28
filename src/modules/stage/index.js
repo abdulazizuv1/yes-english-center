@@ -13,22 +13,28 @@
  * This file reads those places and the scroll position on every frame;
  * springs do the travelling (swarm.js), GSAP the acting (acts.js).
  *
+ * With a mouse the picture stands still behind the page: Lenis moves the page
+ * in the same frame the picture is drawn in. Under a finger the browser moves
+ * the page by itself, always a frame or two ahead of any script, and whatever
+ * stands still lags behind the words and trembles. There the picture lies in
+ * the page and is carried along with it (`ride`).
+ *
  * Without WebGL2 (or on a machine too slow for it) raiseStage() returns null
  * and the page keeps its plain CSS background and photo.
  *
  * @module stage/index
  */
-import { Stage } from './stage.js?v=20261228';
-import { Swarm, inWord } from './swarm.js?v=20261228';
-import { Weld } from './weld.js?v=20261228';
-import { SEAM } from './shaders.js?v=20261228';
-import { loadKit, surfacePoints } from './kit.js?v=20261228';
-import { MOODS, testMood, blend } from './moods.js?v=20261228';
-import { ENTER, IDLE, QUIZ, POSE, ANSWER, sendOff } from './acts.js?v=20261228';
-import { clamp, mix, smooth, span, euler, rotate, qmul, qaxis } from './math.js?v=20261228';
+import { Stage } from './stage.js?v=20261228b';
+import { Swarm, inWord } from './swarm.js?v=20261228b';
+import { Weld } from './weld.js?v=20261228b';
+import { SEAM } from './shaders.js?v=20261228b';
+import { loadKit, surfacePoints } from './kit.js?v=20261228b';
+import { MOODS, testMood, blend } from './moods.js?v=20261228b';
+import { ENTER, IDLE, QUIZ, POSE, ANSWER, sendOff } from './acts.js?v=20261228b';
+import { clamp, mix, smooth, span, euler, rotate, qmul, qaxis } from './math.js?v=20261228b';
 
 const FILES = '/assets/glass/';
-const VER = '?v=20261228';
+const VER = '?v=20261228b';
 const TAU = Math.PI * 2;
 const WORD = 7.3;                      // the word's width in its own units
 
@@ -57,6 +63,28 @@ const picture = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
+/** Lays the canvas into the page: pinned while the first screen is, carried along after that. */
+function layRail(canvas) {
+  const rail = document.createElement('div');
+  const seat = document.createElement('div');
+  rail.className = 'stage-rail';
+  seat.className = 'stage-seat';
+  canvas.before(rail);
+  rail.append(seat);
+  seat.append(canvas);
+  return { rail, seat };
+}
+
+/** How often the screen lets us draw, counted while there is nothing to draw yet: a phone that saves its battery gives thirty frames a second at best. */
+function pulse() {
+  let last = 0;
+  let best = 1000;
+  let on = true;
+  const beat = (t) => { if (last) best = Math.min(best, t - last); last = t; if (on) requestAnimationFrame(beat); };
+  requestAnimationFrame(beat);
+  return () => { on = false; return best; };
+}
+
 /** Place on the page, whatever GSAP is doing to it at the moment. */
 function pageBox(el) {
   let x = 0;
@@ -71,12 +99,17 @@ export async function raiseStage({ still = false } = {}) {
   if (!canvas || !gsap || typeof DecompressionStream === 'undefined') return null;
 
   const phone = window.matchMedia('(max-width: 768px), (max-width: 950px) and (max-height: 500px)').matches;
+  const frosty = !still && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const ride = !frosty;                // the browser scrolls by itself
+  const { rail, seat: chair } = ride ? layRail(canvas) : {};
+  const beats = pulse();
   let stage;
   try {
     // on a dense screen the pixels themselves smooth the edges
     const dense = window.devicePixelRatio >= 1.5;
-    stage = new Stage(canvas, { maxRatio: phone ? 1.75 : 1.45, samples: dense && !phone ? 2 : 4 });
+    stage = new Stage(canvas, { maxRatio: phone ? 1.6 : 1.45, samples: dense && !phone ? 2 : 4, ride });
   } catch {
+    rail?.remove();
     return null;
   }
 
@@ -103,12 +136,13 @@ export async function raiseStage({ still = false } = {}) {
   const heroEl = $('.hero');
   const heroWordEl = $('.hero .hero-word');      // the loader has one too
   const finaleEl = $('.finale-word');
-  const page = { y: window.scrollY, v: 0, w: 1, h: 1, side: 24 };      // side: how wide the page is empty beside its words
+  // side: how wide the page is empty beside its words; past: how far the first screen has gone up; tall: the whole page
+  const page = { y: window.scrollY, v: 0, w: 1, h: 1, side: 24, past: 0, tall: 1, lane: 1, ahead: 0, at: null };
   const hero = { end: 1, word: { x: 0, y: 0, w: 1 }, photo: { x: 0, y: 0, w: 1, h: 1 }, intro: still ? 0 : 1, rise: still ? 1 : 0 };
   let finale = null;                   // where the word stands at the end of the page
   let sections = [];
   const places = [...document.querySelectorAll('[data-glass]')].map((el) => ({
-    el, name: el.dataset.glass, a: 0, on: false, box: null, obj: null, pts: null, tl: null, act: null, phase: Math.random() * 6,
+    el, name: el.dataset.glass, a: 0, haste: 0, on: false, box: null, obj: null, pts: null, tl: null, act: null, phase: Math.random() * 6,
     inside: 'glassInside' in el.dataset,                     // it may not reach over the edges of its place
   }));
 
@@ -127,6 +161,10 @@ export async function raiseStage({ still = false } = {}) {
         return b;
       };
       hero.end = Math.max(1, home.offsetHeight - heroEl.offsetHeight);
+      if (rail) {
+        rail.style.height = `${heroEl.offsetHeight + hero.end}px`;
+        chair.style.height = `${heroEl.offsetHeight}px`;
+      }
       if (heroWordEl) hero.word = within(heroWordEl);
       if (photoEl) hero.photo = within(photoEl);
     }
@@ -142,6 +180,17 @@ export async function raiseStage({ still = false } = {}) {
     quiz.measure();
     findPanes();
     page.vh = vh;
+    page.tall = document.body.offsetHeight;
+    page.lane = 1.2 + (4 * stage.pad) / stage.h;             // screens a loose piece passes before it comes round again
+  }
+
+  /** Moves the canvas on to where the page is now. What is drawn takes that into account, so between two frames everything keeps its place in the page. */
+  function carry(rolled) {
+    const top = chair.getBoundingClientRect().top;                                   // on the screen; 0 as long as it is pinned
+    page.ahead += (clamp(rolled * 2.5, -stage.pad, stage.pad) - page.ahead) * 0.5;   // more of it on the side the page is coming from
+    const at = Math.min(Math.round(page.ahead - top), Math.floor(page.tall - page.y - top - page.h - stage.pad));    // never past the foot of the page
+    if (at !== page.at) canvas.style.transform = `translate3d(0, ${page.at = at}px, 0)`;
+    stage.shift = at + top;
   }
 
   const X = (x) => x - page.w / 2;
@@ -193,9 +242,9 @@ export async function raiseStage({ still = false } = {}) {
     if (still) return;
     if (!p.on) { p.a = Math.max(0, p.a - dt / 0.5); return; }
     const due = at > 0.5 ? span(at, 1.2, 0.74) : span(at, -0.12, 0.2);
-    const late = due > p.a;
-    p.a = Math.min(1, p.a + dt / (late ? 0.32 : 0.95));
-    p.act?.timeScale(late ? 2.6 : 1.15);
+    p.haste += ((due > p.a ? 1 : 0) - p.haste) * (1 - Math.exp(-dt * 9));            // it speeds up and slows down, but never jerks
+    p.a = Math.min(1, p.a + dt * mix(1.05, 3.1, p.haste));
+    p.act?.timeScale(mix(1.15, 2.6, p.haste));
   }
 
   document.addEventListener('yes:request-sent', () => {
@@ -228,7 +277,7 @@ export async function raiseStage({ still = false } = {}) {
   function pose(o, base, t, phase, x, y, z, size) {
     const s = still ? 0 : 1;
     const k = (stage.dist - z) / stage.dist;                 // keep the size asked for, whatever the depth
-    o.rx = base[0] + o.act.rx + o.idle.rx + s * (Math.sin(t * 0.7 + phase) * 0.05 + hand.sy * 0.28 + page.v * 0.1);
+    o.rx = base[0] + o.act.rx + o.idle.rx + s * (Math.sin(t * 0.7 + phase) * 0.05 + hand.sy * 0.28 + (ride ? 0 : page.v * 0.1));
     o.ry = base[1] + o.act.ry + o.idle.ry + s * (Math.sin(t * 0.52 + phase * 2) * 0.12 + hand.sx * 0.5);
     o.rz = base[2] + o.act.rz + o.idle.rz + s * Math.sin(t * 0.6 + phase) * 0.02;
     o.size = size * k;
@@ -269,10 +318,9 @@ export async function raiseStage({ still = false } = {}) {
   /* ─────────────── frosted panes ───────────────
      A CSS backdrop-filter would blur the moving picture again for every card
      on every frame; here one small soft copy of it serves them all, and the
-     edges of the panes bend it like real glass. Only with a mouse: a finger
-     scrolls the page a frame ahead of the picture. */
+     edges of the panes bend it like real glass. Only with a mouse: phones have
+     enough to do. */
 
-  const frosty = !still && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   let panes = [];
   const inView = frosty && new IntersectionObserver((list) => list.forEach((e) => { const p = panes.find((x) => x.el === e.target); if (p) p.near = e.isIntersecting; }));
 
@@ -319,8 +367,8 @@ export async function raiseStage({ still = false } = {}) {
   }
 
   /* ─────────────── photos the glass passes in front of ───────────────
-     With a mouse they are drawn here too, so glass bends them. A finger would
-     drag the words away from them for a frame, so there they stay in the page. */
+     With a mouse they are drawn here too, so glass bends them. On a phone they
+     stay in the page. */
 
   const photos = frosty ? [...document.querySelectorAll('[data-picture]')].map((el) => ({ el, kind: SHUT[el.dataset.picture], pan: Number(el.dataset.pan) || 0, box: null, pic: null })) : [];
   photos.forEach((p) => {
@@ -627,6 +675,11 @@ export async function raiseStage({ still = false } = {}) {
     g.y = (run - 0.65) * page.h * k;
     g.z = depth;
     g.k = 0.3;
+    if (ride) {                                                     // here they hang in the page and pass with it; one that has left above comes in again below
+      const round = page.lane * page.h * k;
+      g.y = ((p.own2 * 1.5 + i / N + page.past / page.h) % page.lane) * page.h * k - round / 2;
+      if (Math.abs(g.y - p.y) > round * 0.65) p.y += Math.sign(g.y - p.y) * round;
+    }
   };
 
   function draw(now = performance.now(), dt = 0.016) {
@@ -647,6 +700,9 @@ export async function raiseStage({ still = false } = {}) {
     // ── the first screen ──
     const p = clamp(y / hero.end);
     const past = Math.max(0, y - hero.end);
+    const rolled = past - page.past;                         // what the page has moved under a finger; the first screen stands still meanwhile
+    page.past = past;
+    if (ride) carry(rolled);
     const heroOn = p < 0.8;
     apart = finale ? (finale.y - y) / page.vh : 9;
     const testing = quiz.on && inTest() > 0.35;
@@ -688,7 +744,7 @@ export async function raiseStage({ still = false } = {}) {
       q.obj.melt = 1 - smooth(span(q.a, 0.25, 1));
       const size = q.reach ? Math.min(q.box.w / q.reach[0], q.box.h / q.reach[1]) : fit(q.obj, q.box.w, q.box.h);
       if (!still) IDLE[q.name]?.(q.obj, t);
-      pose(q.obj, STAND[q.name] || [0, 0, 0], t, q.phase, X(q.box.x), Y(q.box.y - y) + (still || q.reach ? 0 : (0.5 - at) * 46), 60, size * (0.9 + 0.1 * q.a));
+      pose(q.obj, STAND[q.name] || [0, 0, 0], t, q.phase, X(q.box.x), Y(q.box.y - y) + (ride || q.reach ? 0 : (0.5 - at) * 46), 60, size * (0.9 + 0.1 * q.a));
       const need = Math.abs(at - 0.6) + (q.a > 0.92 ? 1 : 0);          // the pieces go where something is still forming
       if (q.on && need < best) { best = need; lead = q; }
       if (q.name === 'steps') rungs(q);
@@ -720,13 +776,14 @@ export async function raiseStage({ still = false } = {}) {
       weld.stand(word, stands && mode !== 'travel' && (mode !== 'quiz' || quiz.end));
       swarm.shown[0] = swarm.shown[1] = false;
     } else {
-      if ((mode === 'finale' || mode === 'quiz' || (mode === 'travel' && lead)) && Math.abs(moved) < page.h * 0.8) swarm.carry(moved);
+      const along = ride ? rolled : mode === 'finale' || mode === 'quiz' || (mode === 'travel' && lead) ? moved : 0;
+      if (Math.abs(along) < page.h * 0.8) swarm.carry(along);
       swarm.step(dt, t);
       if (!stands) { if (weld.seat) weld.move(null); logo.alpha = 0; }
       else weld.step(dt, word, mode === 'hero' ? 1 - smooth(span(p, 0.004, 0.05)) : mode === 'finale' || (mode === 'quiz' && quiz.end) ? 1 : 0);
     }
 
-    if (!still && !gsap.isTweening(stage.lens)) {
+    if (!ride && !gsap.isTweening(stage.lens)) {
       stage.lens.bend = clamp(page.v * 0.09, -0.22, 0.22);
       stage.lens.split = Math.min(0.09, Math.abs(page.v) * 0.035);
     }
@@ -742,20 +799,23 @@ export async function raiseStage({ still = false } = {}) {
   let count = 0;
   let sum = 0;
   let alive = true;
+  let coarser = false;
+  let limit = 25;                                            // a mean frame longer than this, in ms, is too long
 
   function tick() {
     if (!alive) return;
     const now = performance.now();
     const gap = now - last;
     last = now;
+    if (coarser) { coarser = false; stage.quality *= 0.8; stage.resize(); }      // right before drawing: a new size empties the canvas
     draw(now, Math.min(gap / 1000, 0.07));
     if (gap < 250) {                                         // a tab left alone is not a slow machine
       sum += gap;
       if (++count === 45) {
         const mean = sum / count;
         sum = count = 0;
-        if (mean > 25) {
-          if (stage.quality > 0.55) { stage.quality *= 0.8; stage.resize(); }
+        if (mean > limit) {
+          if (stage.quality > 0.55) coarser = true;
           else if (mean > 45 && ++slow > 3) lower();
         } else slow = 0;
       }
@@ -765,6 +825,7 @@ export async function raiseStage({ still = false } = {}) {
   function lower() {                                         // too much for this machine: back to the plain page
     alive = false;
     gsap.ticker.remove(tick);
+    if (rail) rail.hidden = true;                            // the page gets shorter: nothing may hold it open
     document.documentElement.classList.remove('stage-on', 'stage-frost');
     document.documentElement.classList.add('stage-off');
     document.dispatchEvent(new CustomEvent('yes:stage-off'));
@@ -778,9 +839,11 @@ export async function raiseStage({ still = false } = {}) {
   let again = 0;
   const later = () => { clearTimeout(again); again = setTimeout(() => { measure(); if (still) draw(); }, 80); };
   window.addEventListener('resize', later);
-  new ResizeObserver(later).observe(document.body);
+  new ResizeObserver(() => { page.tall = document.body.offsetHeight; later(); }).observe(document.body);
   document.fonts?.ready.then(later);
 
+  const beat = beats();
+  if (beat > 28 && beat < 45) limit = 45;                    // not slow, only saving: a coarser picture would not make it quicker
   draw();
   document.documentElement.classList.add('stage-on');
   document.documentElement.classList.toggle('stage-frost', frosty);

@@ -19,10 +19,10 @@
  * @module level-test/level-test
  */
 
-import { QUESTIONS, PARTS, PASSAGE, TEST_VERSION, choiceValue, score } from './questions.js?v=20261228';
-import { T, LEVEL_COPY } from './i18n.js?v=20261228';
-import { getCurrentLanguage } from '../language/language.js?v=20261228';
-import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261228';
+import { QUESTIONS, PARTS, PASSAGE, TEST_VERSION, choiceValue, score } from './questions.js?v=20261228b';
+import { T, LEVEL_COPY } from './i18n.js?v=20261228b';
+import { getCurrentLanguage } from '../language/language.js?v=20261228b';
+import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261228b';
 
 const ENDPOINT = 'https://us-central1-yes-english-center.cloudfunctions.net/submitLevelTest';
 const TELEGRAM = 'https://t.me/yescenter_uz';

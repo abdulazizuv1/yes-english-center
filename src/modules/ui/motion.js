@@ -8,8 +8,8 @@
  *
  * @module ui/motion
  */
-import { raiseStage } from '../stage/index.js?v=20261228';
-import { scrollToTarget } from './smooth-scroll.js?v=20261228';
+import { raiseStage } from '../stage/index.js?v=20261228b';
+import { scrollToTarget } from './smooth-scroll.js?v=20261228b';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
@@ -176,8 +176,8 @@ function sections() {
   gsap.fromTo('.reach-photo img', { yPercent: -10 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: '.reach-visual', start: 'top bottom', end: 'bottom top', scrub: true } });
   come($('.reach-list'), from('.reach-list li', { x: 50, stagger: 0.09 }), { from: 0.99, to: 0.74, clock: 0.9, early: true });
 
-  // the form is laid down like a sheet of glass
-  come($('.ask'), from('.ask .callback-form', { rotationX: -34, y: 110, transformPerspective: 1300, transformOrigin: '50% 100%' }), { to: 0.6, clock: 0.95, early: true });
+  // the form simply rises into its place
+  come($('.ask .callback-form'), from('.ask .callback-form', { y: 64, ease: 'power2.out' }), { from: 1.05, clock: 0.8, early: true });
 
   // the test's intro: the sample card is dealt onto the page
   come($('.lt-intro-visual'), from('.lt-preview', { x: -120, y: 60, rotation: -22, clearProps: 'all' }), { to: 0.64, early: true });

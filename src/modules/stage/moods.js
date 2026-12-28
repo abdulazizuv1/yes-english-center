@@ -8,8 +8,8 @@
  *
  * @module stage/moods
  */
-import { tone } from './stage.js?v=20261228';
-import { mix } from './math.js?v=20261228';
+import { tone } from './stage.js?v=20261228b';
+import { mix } from './math.js?v=20261228b';
 
 const mood = (top, low, ...blobs) => ({
   top: tone(top),

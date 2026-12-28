@@ -9,7 +9,7 @@
  *
  * @module stage/swarm
  */
-import { qmul, qaxis, euler, rotate, rng, mix } from './math.js?v=20261228';
+import { qmul, qaxis, euler, rotate, rng, mix } from './math.js?v=20261228b';
 
 export class Swarm {
   constructor(stage, kit) {

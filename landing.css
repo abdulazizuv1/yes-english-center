@@ -27,7 +27,12 @@ html { background: #e9f0ff; }
 body {
   padding-top: 0;
   background: none;
+  overflow-x: clip;
 }
+/* While a menu or a dialog holds the page still, <html> is what does not scroll
+   (Lenis). <body> must not become a scroller of its own then: whatever is pinned
+   in it, the first screen and the glass, would come loose. */
+.lenis-stopped body { overflow: clip !important; }
 
 /* ── the stage ── */
 #stage {
@@ -43,6 +48,16 @@ body {
   transition: opacity 0.4s ease;
 }
 .stage-on #stage { opacity: 1; }
+
+/* Under a finger the browser moves the page by itself, ahead of any script. There
+   the picture lies in the page and is carried along with it (stage/index.js, ride):
+   the rail is as long as #home and the seat as tall as .hero, so it is pinned as
+   long as the first screen is. It reaches past the screen above and below: on a
+   quick flick the page is ahead of the drawing. */
+.stage-rail { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; pointer-events: none; }
+.stage-rail[hidden] { display: none; }
+.stage-seat { --spare: max(110px, 13vh); position: sticky; top: 0; }
+.stage-seat #stage { position: absolute; top: calc(-1 * var(--spare)); z-index: auto; height: calc(100vh + 2 * var(--spare)); height: calc(100lvh + 2 * var(--spare)); will-change: transform; }
 .stage-on .dynamic-bg { display: none; }
 
 /* Frosted panes. Over the moving stage a CSS blur would cost half the frame
@@ -1092,7 +1107,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   #home { height: auto; }
   #results { margin-top: 0; }
-  .hero { position: relative; }
+  .hero { position: relative; overflow: visible; }            /* the shadow of its pane runs on below it */
   .hero-cue { display: none; }
   #loader .mark-line { stroke-dashoffset: 0; animation: none; }
 }

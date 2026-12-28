@@ -9,8 +9,8 @@
  *
  * @module stage/stage
  */
-import { SKY_VS, SKY_FS, PHOTO_VS, PHOTO_FS, PIC_VS, PIC_FS, PIC_GRID, GLASS_VS, GLASS_FS, FAR_VS, FAR_FS, COPY_FS } from './shaders.js?v=20261228';
-import { euler, model, clamp } from './math.js?v=20261228';
+import { SKY_VS, SKY_FS, PHOTO_VS, PHOTO_FS, PIC_VS, PIC_FS, PIC_GRID, GLASS_VS, GLASS_FS, FAR_VS, FAR_FS, COPY_FS } from './shaders.js?v=20261228b';
+import { euler, model, clamp } from './math.js?v=20261228b';
 
 const FOV = 32;
 const NONE = new Float32Array(4);
@@ -20,7 +20,7 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 export const tone = (c) => (typeof c === 'string' ? rgb(c) : c);
 
 export class Stage {
-  constructor(canvas, { samples = 4, maxRatio = 1.5 } = {}) {
+  constructor(canvas, { samples = 4, maxRatio = 1.5, ride = false } = {}) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('no WebGL2');
     this.canvas = canvas;
@@ -28,6 +28,10 @@ export class Stage {
     this.samples = Math.min(samples, gl.getParameter(gl.MAX_SAMPLES));
     this.maxRatio = maxRatio;
     this.quality = 1;
+    this.ride = ride;                   // the canvas lies in the page and reaches past the screen (stage/index.js)
+    this.pad = 0;                       // how far it does, above and below alike
+    this.shift = 0;                     // how far the middle of the screen is above the middle of the drawing
+    this.edge = rgb('#e9f0ff');         // there the drawing ends in the page's own colour (html in landing.css)
     this.kits = [];
     this.objects = [];
     this.pieces = null;                 // set by Swarm: { count, data, item }
@@ -184,13 +188,16 @@ export class Stage {
   resize() {
     const { gl, canvas } = this;
     const w = canvas.clientWidth || window.innerWidth;
-    const h = canvas.clientHeight || window.innerHeight;
+    const tall = canvas.clientHeight || window.innerHeight;
+    this.pad = this.ride ? -canvas.offsetTop : 0;
+    const h = tall - 2 * this.pad;
     const ratio = Math.min(window.devicePixelRatio || 1, this.maxRatio) * this.quality;
     const pw = Math.max(2, Math.round(w * ratio));
-    const ph = Math.max(2, Math.round(h * ratio));
+    const ph = Math.max(2, Math.round(tall * ratio));
     this.w = w;
     this.h = h;
-    this.ratio = ph / h;
+    this.tall = tall;
+    this.ratio = ph / tall;
     this.dist = h / 2 / Math.tan((FOV * Math.PI) / 360);
     if (canvas.width === pw && canvas.height === ph && this.sized) return;
     this.sized = true;
@@ -228,15 +235,22 @@ export class Stage {
 
   /** The eye moves, the picture plane stays: things nearer than the page and behind it slide apart. */
   view() {
-    const { w, h, dist: D, eye } = this;
+    const { w, tall, dist: D, eye } = this;
     const n = D * 0.06;
     const f = D * 6;
+    const up = (2 * this.shift) / tall;
     return new Float32Array([
       2 / w, 0, 0, 0,
-      0, 2 / h, 0, 0,
-      (-2 * eye.x) / (w * D), (-2 * eye.y) / (h * D), -(f + n) / ((f - n) * D), -1 / D,
-      0, 0, ((f + n) * D - 2 * f * n) / ((f - n) * D), 1,
+      0, 2 / tall, 0, 0,
+      (-2 * eye.x) / (w * D), (-2 * eye.y) / (tall * D) - up / D, -(f + n) / ((f - n) * D), -1 / D,
+      0, up, ((f + n) * D - 2 * f * n) / ((f - n) * D), 1,
     ]);
+  }
+
+  /** Tells a program where on the drawing the screen is: its middle and its height. */
+  screen(at) {
+    this.gl.uniform2f(at.uRes, this.canvas.width, this.canvas.height);
+    this.gl.uniform3f(at.uScreen, this.canvas.width / 2, (this.tall / 2 + this.shift) * this.ratio, this.h * this.ratio);
   }
 
   /* ─────────────── drawing ─────────────── */
@@ -379,7 +393,8 @@ export class Stage {
     gl.bindVertexArray(this.none);
     let { p, at } = this.skyP;
     gl.useProgram(p);
-    gl.uniform2f(at.uRes, canvas.width, canvas.height);
+    this.screen(at);
+    gl.uniform4f(at.uEdge, ...this.edge, this.pad * this.ratio * 0.45);
     gl.uniform3fv(at.uTop, sky.top);
     gl.uniform3fv(at.uLow, sky.low);
     gl.uniform4fv(at.uBlob, sky.blobs.flatMap((b) => [b.x, b.y, Math.max(b.r, 0.01), b.w]));
@@ -418,7 +433,7 @@ export class Stage {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       ({ p, at } = this.photoP);
       gl.useProgram(p);
-      gl.uniform4f(at.uRect, photo.x / (this.w / 2), photo.y / (this.h / 2), photo.w / this.w, photo.h / this.h);
+      gl.uniform4f(at.uRect, photo.x / (this.w / 2), (photo.y + this.shift) / (this.tall / 2), photo.w / this.w, photo.h / this.tall);
       gl.uniform2f(at.uTurn, photo.turnX, photo.turnY);
       gl.uniform1f(at.uAlpha, photo.alpha);
       gl.uniform1f(at.uFade, photo.fade);
@@ -455,7 +470,7 @@ export class Stage {
       gl.uniform3fv(at.uCorner, panes.flatMap((q) => [Math.min(q.r, q.w / 2, q.h / 2) * R, q.a, (q.clear || 0) * R]));
     }
     this.bind(1, this.frost.tex, at.uFrost);
-    gl.uniform2f(at.uRes, canvas.width, canvas.height);
+    this.screen(at);
     gl.uniform1f(at.uBendAll, this.lens.bend);
     gl.uniform1f(at.uSplit, this.lens.split);
     this.bind(0, this.copy.tex, at.uScene);

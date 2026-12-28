@@ -16,6 +16,8 @@ void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position
 
 export const SKY_FS = `${HEAD}
 uniform vec2 uRes;
+uniform vec3 uScreen;           // the middle of the screen and its height, in drawing pixels
+uniform vec4 uEdge;             // the page's own colour, and how many of the last pixels above and below turn into it
 uniform vec3 uTop, uLow;
 uniform vec4 uBlob[6];          // x, y (screen heights from the centre), size, strength
 uniform vec3 uTone[6];
@@ -23,7 +25,7 @@ uniform vec4 uFlare;            // x, y, size, strength of the light burst betwe
 out vec4 o;
 float grain(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void main(){
-  vec2 p = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
+  vec2 p = (gl_FragCoord.xy - uScreen.xy) / uScreen.z;
   vec3 c = mix(uLow, uTop, smoothstep(-.62, .62, p.y + p.x * .18));
   for (int i = 0; i < 6; i++){
     vec2 d = (p - uBlob[i].xy) / uBlob[i].z;
@@ -31,6 +33,7 @@ void main(){
   }
   vec2 f = (p - uFlare.xy) / uFlare.z;
   c = mix(c, vec3(1.), clamp(uFlare.w * exp(-dot(f, f)), 0., 1.));
+  if (uEdge.w > 0.) c = mix(uEdge.rgb, c, smoothstep(0., uEdge.w, min(gl_FragCoord.y, uRes.y - gl_FragCoord.y)));
   o = vec4(c + (grain(gl_FragCoord.xy) - .5) / 160., 1.);
 }`;
 
@@ -247,6 +250,7 @@ void main(){
 export const COPY_FS = `${HEAD}
 uniform sampler2D uScene, uFrost;
 uniform vec2 uRes;
+uniform vec3 uScreen;            // the middle of the screen and its height
 uniform float uPx;               // canvas pixels in one pixel of the page
 uniform float uBendAll, uSplit;  // a lens over everything, for the moments between scenes
 uniform int uPanes;              // the page's own panes of frosted glass
@@ -263,8 +267,8 @@ void main(){
   vec3 c;
   if (uBendAll == 0. && uSplit == 0.) c = texture(uScene, uv).rgb;
   else {
-    vec2 d = uv - .5; d.x *= uRes.x / uRes.y;
-    vec2 k = (uv - .5) * dot(d, d);
+    vec2 m = gl_FragCoord.xy - uScreen.xy, d = m / uScreen.z;
+    vec2 k = m / uRes * dot(d, d);
     vec2 a = uv - k * uBendAll;
     c = vec3(texture(uScene, a - k * uSplit).r, texture(uScene, a).g, texture(uScene, a + k * uSplit).b);
   }
