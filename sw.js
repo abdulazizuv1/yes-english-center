@@ -3,9 +3,9 @@
  * Provides offline support and caching
  */
 
-const CACHE_NAME = 'yes-english-center-v18';
-const STATIC_CACHE = 'yes-static-v18';
-const DYNAMIC_CACHE = 'yes-dynamic-v18';
+const CACHE_NAME = 'yes-english-center-v19';
+const STATIC_CACHE = 'yes-static-v19';
+const DYNAMIC_CACHE = 'yes-dynamic-v19';
 // The mock tests (reading, listening, writing and the full mock that runs
 // them in turn) must reopen after a refresh with no internet, so their own
 // files (and the Firebase SDK they import) are kept here. Network first:
@@ -14,7 +14,7 @@ const TEST_CACHE = 'yes-tests-v13';
 // The listening test keeps its recordings here itself (audioStore.js);
 // this worker only has to leave that cache alone.
 const LISTENING_AUDIO_CACHE = 'yes-listening-audio-v1';
-const DYNAMIC_CACHE_MAX_ENTRIES = 60;
+const DYNAMIC_CACHE_MAX_ENTRIES = 100;   // the landing alone is about 50 files
 
 // On the local dev server Vite answers one URL differently depending on who
 // asks: a stylesheet <link> gets CSS, a plain fetch gets a JS module. A copy
@@ -160,6 +160,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // The page itself comes from the server whenever there is one: a saved page
+  // would ask for the scripts and styles of its own day, and after an update
+  // the server has only the new ones. The saved copy is for no internet.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(new Request(request, { cache: 'no-cache' }))
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(url.pathname, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match(request, { ignoreSearch: true })
+            .then((page) => page || caches.match('/index.html'))
+            .then((page) => page || Response.error())
+        )
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       // Return cached version if available
@@ -197,15 +219,9 @@ self.addEventListener('fetch', (event) => {
 
           return response;
         })
-        .catch(() => {
-          // No network: a page falls back to the saved home page; anything
-          // else fails cleanly (returning nothing here made the browser throw
-          // "Failed to convert value to 'Response'" for every missing file)
-          if (request.mode === 'navigate') {
-            return caches.match('/index.html').then((page) => page || Response.error());
-          }
-          return Response.error();
-        });
+        // No network and no copy: fail cleanly (returning nothing here made the
+        // browser throw "Failed to convert value to 'Response'" for every file)
+        .catch(() => Response.error());
     })
   );
 });

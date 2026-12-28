@@ -133,6 +133,11 @@ export function initAllSwipers() {
 export function updateSwiper(selector) {
   const swiper = swiperInstances[selector];
   if (swiper && swiper.update) {
+    // a single card takes the whole width (one big quote, see landing.css)
+    if (swiper.wrapperEl.children.length === 1) {
+      Object.values(swiper.params.breakpoints || {}).forEach((b) => { b.slidesPerView = 1; });
+      swiper.params.slidesPerView = 1;
+    }
     swiper.update();
   }
 }

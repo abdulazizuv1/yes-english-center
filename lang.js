@@ -235,9 +235,39 @@ window.langArr = {
         "uz": "Biz bilan bog'laning"
     },
     "lng_footer_left_call": {
-        "en": "Call:",
+        "en": "Call us:",
         "ru": "Телефон:",
-        "uz": "Qo'ng'iroq:"
+        "uz": "Qo'ng'iroq qiling:"
+    },
+    "lng_footer_address_label": {
+        "en": "Location:",
+        "ru": "Адрес:",
+        "uz": "Manzil:"
+    },
+    "lng_footer_address": {
+        "en": "72 Alisher Navoi Street, Fergana<br>Opposite the tennis court",
+        "ru": "город Фергана, ул. А.Навои 72<br>Напротив Теннисного корта",
+        "uz": "Farg'ona shahri, Alisher Navoiy ko'chasi, 72<br>Tennis korti ro'parasida"
+    },
+    "lng_footer_follow": {
+        "en": "Follow us",
+        "ru": "Мы в соцсетях",
+        "uz": "Ijtimoiy tarmoqlarda"
+    },
+    "lng_footer_map": {
+        "en": "Find us",
+        "ru": "Как нас найти",
+        "uz": "Bizni toping"
+    },
+    "lng_footer_rights": {
+        "en": "&copy; 2026 YES English Center. All rights reserved. Empowering students since 2015",
+        "ru": "&copy; 2026 YES English Center. Все права защищены. Помогаем студентам с 2015 года",
+        "uz": "&copy; 2026 YES English Center. Barcha huquqlar himoyalangan. 2015-yildan beri talabalar bilan"
+    },
+    "lng_nav_logout": {
+        "en": "Logout",
+        "ru": "Выйти",
+        "uz": "Chiqish"
     },
     "lng_con_name": {
         "en": "+998 (97) 271 77 72",
@@ -260,9 +290,9 @@ window.langArr = {
         "uz": "Biz haqimizda"
     },
     "lng_about_us_info": {
-        "en": "Founded in 2015, YES English Center has become one of the      leading language institutions in the region. Our center is known for delivering high-quality education, professional teachers, and proven strategies for international exams. We proudly hold a record of outstanding student achievements, with our highest IELTS score reaching 8.5. At YES, we believe in personalized learning, discipline, and constant progress — helping each student unlock their true potential.Join us and take your first step toward international success.",
+        "en": "Founded in 2015, YES English Center has become one of the      leading language institutions in the region. Our center is known for delivering high-quality education, professional teachers, and proven strategies for international exams. We proudly hold a record of outstanding student achievements, with our highest IELTS score reaching 8.5. At YES, we believe in personalized learning, discipline, and constant progress — helping each student unlock their true potential. Join us and take your first step toward international success.",
         "ru": "YES English Center был основан в 2015 году и с тех пор стал одним из ведущих центров изучения английского языка в регионе. Наш центр известен высоким качеством обучения, профессиональными преподавателями и эффективной подготовкой к международным экзаменам. Мы гордимся успехами наших учеников — наш наивысший результат IELTS составляет 8.5 баллов. В YES мы придерживаемся индивидуального подхода, дисциплины и постоянного развития. Начни свой путь к международному успеху вместе с нами!",
-        "uz": "YES English Center 2015-yilda tashkil etilgan bo'lib, mintaqadagi eng yetakchi ingliz tili o'quv markazlaridan biriga aylangan. Markazimiz yuqori sifatli ta'lim, professional o'qituvchilar va xalqaro imtihonlarga tayyorlovda samarali metodikasi bilan mashhur. O'quvchilarimizning yutuqlari biz uchun faxrdir — eng yuqori IELTS natijamiz 8.5 ballni tashkil qiladi. YESda biz individual yondashuv, tartib-intizom va doimiy taraqqiyot tamoyillariga amal qilamiz.Kelajakdagi muvaffaqiyatingizni biz bilan boshlang!"
+        "uz": "YES English Center 2015-yilda tashkil etilgan bo'lib, mintaqadagi eng yetakchi ingliz tili o'quv markazlaridan biriga aylangan. Markazimiz yuqori sifatli ta'lim, professional o'qituvchilar va xalqaro imtihonlarga tayyorlovda samarali metodikasi bilan mashhur. O'quvchilarimizning yutuqlari biz uchun faxrdir — eng yuqori IELTS natijamiz 8.5 ballni tashkil qiladi. YESda biz individual yondashuv, tartib-intizom va doimiy taraqqiyot tamoyillariga amal qilamiz. Kelajakdagi muvaffaqiyatingizni biz bilan boshlang!"
     },
     "lng_feadback_sub":{
         "en":"Real feedback from real students",
@@ -523,6 +553,11 @@ window.langArr = {
         "en": "See my result",
         "ru": "Мой результат",
         "uz": "Natijamni ko'rish"
+    },
+    "lng_lt_build": {
+        "en": "Every answer adds a piece",
+        "ru": "Каждый ответ добавляет осколок",
+        "uz": "Har bir javob yangi bo'lak qo'shadi"
     },
     "lng_lt_note": {
         "en": "Free, no sign-up — your answers stay on your device.",

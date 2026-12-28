@@ -176,6 +176,7 @@ async function handleSubmit() {
     if (outcome === "ok") {
       // the lead itself: which group was asked about, never the name or phone
       window.yesTrack?.("generate_lead", { form_name: "callback", form_group: data.group });
+      document.dispatchEvent(new CustomEvent("yes:request-sent"));     // the glass plane takes it (stage/index.js)
       showNotification("Заявка успешно отправлена!");
       resetForm();
     } else if (outcome === "phone") {

@@ -49,19 +49,33 @@ firebase deploy --only firestore --project yes-english-center   # rules + indexe
 ## Architecture
 
 ### Vanilla JS Modules (`src/modules/`)
-The main app uses a module orchestrator pattern. Each module has a single responsibility and is initialized in order by `src/main.js`. All modules are exposed on `window.App.*` for cross-module access and debugging.
+The landing starts in two steps. `src/first-screen.js` opens the page: the language, smooth scrolling and the glass stage (`ui/motion.js` → `stage/`). The loader goes when the glass word is ready, or after 2.6 s without it (`is-open` on `<html>`): the words and the student are there, the word stands as an outline and the glass flies in later. Then it brings Swiper and `src/main.js`, the orchestrator of everything else (Firebase, sign-in, data, sliders, forms, level test). A click on Login / Dashboard / Start the test that comes before that code is kept and made again. Keep this order: importing Firebase or the sliders into the first screen's files makes a slow phone wait 6 s instead of 3. Modules are exposed on `window.App.*` (the stage as `App.show`).
 
 | Module | Responsibility |
 |--------|---------------|
 | `auth/` | Firebase Auth — email/password login, username lookup, role resolution; `auth-ui.js` owns the sign-in dialog. Any page that needs a signed-in user sends them to `/?login=1&next=<its own path>`: the landing opens the dialog and returns there after sign-in (there is no login.html) |
-| `data/` | Firestore reads with multi-level caching (memory → IndexedDB → Firebase) |
+| `data/` | The landing's three public lists with multi-level caching (memory → IndexedDB → network). `public-lists.js` asks for them with plain Firestore REST requests, sent by a line in the head of `index.html`; the SDK, whose first answer takes 6 s from Uzbekistan, is only the fallback |
 | `cache/` | IndexedDB wrapper with 30-minute TTL |
-| `ui/` | Skeleton loaders, DOM rendering, scroll animations |
+| `ui/` | Skeleton loaders, DOM rendering; `motion.js` = how the page itself moves (GSAP + ScrollTrigger + SplitText; `initMotion()` runs once and returns `{ words, glass }`). Whatever comes in goes through `come()`: it follows the element's live place on the screen **or** a clock, whichever is quicker, so nothing arrives late at any scroll speed; do not use one-shot ScrollTriggers for that, `marquee.js` = the curved wall of certificates (lens, drag, lightbox), `smooth-scroll.js` = Lenis, `scrollToTarget(target, { immediate })` |
+| `stage/` | The living picture behind the whole landing, see "The landing's glass stage" |
 | `language/` | i18n for English / Russian / Uzbek |
-| `swiper/` | Swiper carousel configuration |
+| `swiper/` | Swiper carousel configuration (groups, feedback) |
 | `callback/` | Contact form → `submitContactForm` Cloud Function |
 | `level-test/` | The landing's free 20-question CEFR test (`#level-test`, after `#results`): questions in `questions.js`, en/ru/uz words and per-level copy in `i18n.js`, the sitting in localStorage; the result page is the static `<dialog id="levelResult">`, whose form sends a consultation request to `submitLevelTest`. Answers are re-scored on the server (`functions/levelTest.js` holds a key per version of the questions: after changing them raise `TEST_VERSION` in `questions.js`, add the new key there under that number, and deploy the functions before the site) |
 | `utils/` | Shared helpers, performance tracking |
+
+### The landing's glass stage (`src/modules/stage/`, `landing.css`)
+One fixed `<canvas id="stage">` behind the page, own raw WebGL2, no 3D library. The YES mark is a glass word; on scroll it breaks into 59 pieces, and the same pieces gather into each section's object, build the word again in the level test (3 per answer) and stand whole above the footer.
+- **From pieces to the whole word there is never a cut**: `weld.js` lays the whole word over its pieces behind a seam of light that runs from Y to S, and keeps holes open where a piece is not home yet.
+- **Places come from the HTML**: `data-glass="name"` is where an object stands, `data-picture` a photo that glass passes in front of, `.hero-word` / `.finale-word` the word, `.hero-image` the student. To move or resize an object, move its element. With `data-glass-inside` an object keeps inside that element whichever way it turns (the figures in the "About" cards).
+- `index.js` reads places and scroll on every frame, `swarm.js` the pieces and their springs, `acts.js` what objects do (`ENTER` per section, `ANSWER` = twenty reactions **in the order of the test's questions**), `moods.js` the light of each section, `stage.js`/`shaders.js` the drawing, `kit.js` the `.glass` files. The reactions never tell right from wrong.
+- The level test speaks to it with `yes:lt-question|answer|finish|leave`, the contact form with `yes:request-sent`.
+- **Frosted panes**: about 40 CSS `backdrop-filter`s cost 37 fps, so the stage blurs behind them itself. A new pane gets no `backdrop-filter`; add it to `PANES` in `index.js` and to the `--frost: 1` list in `landing.css`.
+- Classes on `<html>`: `stage-on`, `stage-frost` (the stage blurs the panes; a weak machine loses this first), `stage-off` (no WebGL2 or too slow: flat drawings and an ordinary first screen), `past-hero`, `over-footer`. With "reduce motion" everything stands still. Check all three after a change.
+- **Low, wide screens** (`(min-width: 600px) and (max-height: 560px)`: a phone held sideways, a small window) keep the layout of a computer, made small; the stacked phone layout is `(max-width: 599.98px), (max-width: 900px) and (min-height: 560.02px)`, the same question in `landing.css` and `ui/motion.js`.
+- **Models** are written by scripts in `docs/blender/` (never deployed): `Blender -b --factory-startup --python docs/blender/logo.py -- assets/glass/logo.glass`, `… objects.py -- assets/glass [name …]` (`quiz.glass`: one object per question; `page.glass`: the sections), `python3 docs/blender/studio.py assets/glass/studio.webp` (reflections), `python3 docs/blender/student_depth.py` (depth of the hero photo). A new question in the level test needs a new object and a new `ANSWER`; a new hero photo needs its phone copy (`image/header_img-m.webp`, 640×960) and its depth picture.
+- `vendor/` holds GSAP 3.15.1, Swiper 12.1.2 and Lenis 1.3.19 on our own server: jsDelivr answered 403 on the owner's own network, and then sliders and scrolling died. `lenis.min.js` is wrapped in a function, because its build leaves one-letter globals that SplitText overwrites.
+- English words in `index.html` must equal `en` in `lang.js`, or the page jumps when the language is applied.
 
 ### Cloud Functions (`functions/index.js`)
 Firebase itself is set up in `functions/firebase.js` (`db`, `auth`, `counter`); every other file imports from there.
@@ -107,11 +121,12 @@ Firestore import/export tooling using the admin SDK + `serviceAccountKey.json` (
 ## Key Files
 
 - `config.js` — Firebase web config (gitignored; must exist locally)
-- `src/main.js` — App initialization sequence; start here to trace data flow
+- `src/first-screen.js` → `src/main.js` — how the landing starts; start here to trace data flow
+- `landing.css` — the landing's own look, laid over `style.css` (tokens, header, buttons, forms, sliders)
 - `functions/index.js` — All backend logic including Claude AI integration (tracked in git; secrets in `functions/.env`)
 - `firestore.rules` — Firestore security rules (source of truth, deploy after editing)
-- `sw.js` — Service Worker for offline caching of static assets (bump cache version when changing cached assets)
-- **Asset versions** — the landing (`index.html` → `style.css`, `lang.js`, `glass-effects.js`, `src/**`) and the mock test pages (`pages/mock/**`) load their CSS and ES modules with a `?v=` token, on the tags *and on every relative `import`*. When you change those files, bump the token everywhere in that tree (and the cache names in `sw.js`): the server sends no `Cache-Control`, so otherwise a browser can pair a new page with an old cached module — that took the reading test down once.
+- `sw.js` — Service Worker: pages always come from the server (the saved copy is for no internet), other files from the cache first, so bump the cache names when cached assets change
+- **Asset versions** — the landing (`index.html` → `style.css`, `landing.css`, `lang.js`, `glass-effects.js`, `src/**`, and `VER` in `src/modules/stage/index.js` for `assets/glass/*`; `vendor/` files carry their library's version) and the mock test pages (`pages/mock/**`) load their CSS and ES modules with a `?v=` token, on the tags *and on every relative `import`*. When you change those files, bump the token everywhere in that tree (and the cache names in `sw.js`): the server sends no `Cache-Control`, so otherwise a browser can pair a new page with an old cached module — that took the reading test down once.
 - `analytics.js` — Google Analytics 4 (`G-C35MNGCK4V`), loaded as `<script src="/analytics.js?v=N">` in the head of every public page (landing, dashboard with `data-spa`, mock tests and results, ai-feedback, settings/user; not `settings/admin/`). Sends nothing on localhost unless `?ga_debug=1`. Site code reports through `window.yesTrack?.(name, params)` / `yesIdentify(uid, role)` (uid only, never names or emails); the dashboard reports each `#/` route itself (`src/RouteAnalytics.jsx`). Events: `generate_lead`, `login`, `contact_click`, `test_start`, `test_complete`, `ai_feedback_request`, `study_plan_generate`. Bump its `?v=` on every page when it changes
 - `firebase.json` / `.firebaserc` — Firebase project + deploy config
 - `docs/SECURITY.md` — security fixes done, pending manual actions, known gaps

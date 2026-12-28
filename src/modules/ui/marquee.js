@@ -1,9 +1,12 @@
 /**
  * Results marquee
  *
- * The student results scroll by in one continuous strip. Hovering a
- * certificate stops the strip and shows a round lens that magnifies the spot
- * under the cursor; a click, a tap or Enter opens the certificate large.
+ * The student results pass by on one long curved wall, as if the visitor
+ * stood in the middle of a round hall. It turns by itself, turns faster (and
+ * the other way) with the page's own scrolling, and can be pulled by hand.
+ * Hovering a certificate stops the wall, turns that one to face the visitor
+ * and shows a round lens that magnifies the spot under the cursor; a click,
+ * a tap or Enter opens the certificate large.
  *
  * The strip loops without a seam: the cards are repeated until one set is
  * wider than the screen, a copy of that set follows it, and the strip slides
@@ -15,9 +18,11 @@
 
 const SPEED = 45;          // px per second
 const ZOOM = 2.6;          // lens magnification
+const RADIUS = 1500;       // of the round hall, px
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const originals = new WeakMap();   // track -> the cards it was given
+const walls = new WeakMap();       // track -> what turns it
 
 /** A copy of a card for the eye only. */
 function cloneCard(card) {
@@ -33,9 +38,9 @@ function layout(track) {
   const cards = originals.get(track) || [];
   const marquee = track.closest('.results-marquee');
   track.replaceChildren(...cards);
-  track.style.removeProperty('--marquee-shift');
-  track.style.removeProperty('--marquee-duration');
+  track.style.transform = '';
   marquee.classList.remove('is-running');
+  walls.get(track)?.clear();
   if (!cards.length) return;
 
   if (reduceMotion()) {
@@ -60,9 +65,122 @@ function layout(track) {
   }
   set.forEach((card) => track.appendChild(cloneCard(card)));
 
-  track.style.setProperty('--marquee-shift', `${width}px`);
-  track.style.setProperty('--marquee-duration', `${Math.max(20, Math.round(width / SPEED))}s`);
   marquee.classList.add('is-running');
+  let wall = walls.get(track);
+  if (!wall) { wall = makeWall(track, marquee); walls.set(track, wall); }
+  wall.hang(width);
+}
+
+/* The wall itself: where the strip is, and how each certificate stands on it. */
+function makeWall(track, marquee) {
+  let cards = [];
+  let width = 0;
+  let screen = 0;
+  let at = 0;              // how far the strip has moved, px
+  let speed = SPEED;
+  let push = 0;            // what is left of a pull by hand, px per second
+  let last = 0;
+  let frame = 0;
+  let drag = null;
+  let hover = null;
+
+  const visible = () => !marquee.classList.contains('is-offscreen');
+  const resting = () => !!hover || marquee.matches(':focus-within') || !!document.querySelector('.result-lightbox[open]');
+
+  function turn(now) {
+    frame = 0;
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const wind = (window.lenis?.velocity || 0) * 14;        // the page's own scrolling
+    const want = resting() && Math.abs(wind) < 60 ? 0 : SPEED + wind;
+    speed += (want - speed) * (1 - Math.exp(-dt * 5));
+    if (!drag) {
+      at += (speed + push) * dt;
+      push *= Math.exp(-dt * 2.6);
+    }
+    at = ((at % width) + width) % width;
+    track.style.transform = `translate3d(${-at}px, 0, 0)`;
+    const lean = Math.max(-7, Math.min(7, (speed - SPEED + push) * 0.006));
+    for (const c of cards) {
+      const x = c.x - at - screen / 2;
+      const away = Math.abs(x) > screen * 0.5 + c.w;
+      if (away) { if (!c.away) { c.el.style.visibility = 'hidden'; c.away = true; } continue; }
+      if (c.away) { c.el.style.visibility = ''; c.away = false; }
+      c.flat += ((c.el === hover ? 1 : 0) - c.flat) * (1 - Math.exp(-dt * 11));
+      const a = Math.max(-1.1, Math.min(1.1, x / RADIUS));
+      const bend = 1 - c.flat;
+      const dx = (Math.sin(a) * RADIUS - x) * bend;
+      const z = (1 - Math.cos(a)) * RADIUS * bend + c.flat * 70;
+      c.el.style.transform = `translate3d(${dx.toFixed(2)}px, ${(c.lift * bend).toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${(-a * bend).toFixed(4)}rad) rotateZ(${((c.tilt + lean) * bend).toFixed(3)}deg)`;
+      c.el.style.zIndex = c.el === hover ? 3 : '';
+    }
+    if (visible()) frame = requestAnimationFrame(turn);
+  }
+  const start = () => { if (!frame && width && visible()) { last = performance.now(); frame = requestAnimationFrame(turn); } };
+
+  // hover: that certificate faces the visitor
+  marquee.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'mouse' && !drag?.moved) hover = e.target.closest?.('.result-card') || null;
+  });
+  marquee.addEventListener('pointerleave', () => { hover = null; });
+
+  // pulling the wall; a pull is not a click on a certificate
+  marquee.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, from: at, t: performance.now(), lastX: e.clientX, v: 0, moved: false };
+    push = 0;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 7) return;
+    if (!drag.moved) { drag.moved = true; hover = null; marquee.classList.add('is-pulled'); }
+    const now = performance.now();
+    const v = (drag.lastX - e.clientX) / Math.max(1, now - drag.t) * 1000;
+    drag.v += (v - drag.v) * 0.4;
+    drag.t = now;
+    drag.lastX = e.clientX;
+    at = drag.from - dx;
+  }, { passive: true });
+  const release = () => {
+    if (!drag) return;
+    if (drag.moved) {
+      push = Math.max(-2600, Math.min(2600, performance.now() - drag.t < 90 ? drag.v : 0));
+      setTimeout(() => marquee.classList.remove('is-pulled'), 0);
+    }
+    drag = null;
+  };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  marquee.addEventListener('click', (e) => {
+    if (marquee.classList.contains('is-pulled')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  marquee.addEventListener('dragstart', (e) => e.preventDefault());
+
+  // a certificate reached with the Tab key is brought to the middle
+  track.addEventListener('focusin', (e) => {
+    if (!e.target.matches(':focus-visible')) return;
+    const c = cards.find((k) => k.el.contains(e.target));
+    if (c) at = c.x - screen / 2;
+    marquee.scrollLeft = 0;
+    start();
+  });
+
+  return {
+    start,
+    clear() { cancelAnimationFrame(frame); frame = 0; cards = []; width = 0; hover = null; },
+    hang(w) {
+      const shift = marquee.getBoundingClientRect().left;
+      width = w;
+      screen = marquee.clientWidth;
+      const base = track.getBoundingClientRect().left - shift;
+      cards = [...track.children].map((el, i) => ({
+        el, w: el.offsetWidth, x: el.offsetLeft - track.offsetLeft + el.offsetWidth / 2 + base, flat: 0, away: false,
+        lift: Math.sin(i * 2.4) * 13, tilt: Math.sin(i * 1.7) * 1.4,
+      }));
+      start();
+    },
+  };
 }
 
 /**
@@ -99,7 +217,8 @@ function setupOnce(track) {
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
       marquee.classList.toggle('is-offscreen', !entry.isIntersecting);
-    }).observe(marquee);
+      if (entry.isIntersecting) walls.get(track)?.start();
+    }, { rootMargin: '10% 0px' }).observe(marquee);
   }
 
   // an image that will not load: try Firebase's media form once, then a placeholder
@@ -152,15 +271,16 @@ function setupLens(marquee) {
     if (ix < 0 || iy < 0 || ix > w || iy > h) { lens.classList.remove('on'); return; }
 
     const frameBox = photo.getBoundingClientRect();
+    const near = frameBox.width / photo.offsetWidth || 1;     // the card stands a little closer than the page
     const size = lens.offsetWidth || 170;
     const src = img.currentSrc || img.src;
     if (src !== shownSrc) {
       lens.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
       shownSrc = src;
     }
-    lens.style.backgroundSize = `${w * ZOOM}px ${h * ZOOM}px`;
-    lens.style.backgroundPosition = `${size / 2 - ix * ZOOM}px ${size / 2 - iy * ZOOM}px`;
-    lens.style.transform = `translate3d(${pointer.x - frameBox.left - size / 2}px, ${pointer.y - frameBox.top - size / 2}px, 0)`;
+    lens.style.backgroundSize = `${(w / near) * ZOOM}px ${(h / near) * ZOOM}px`;
+    lens.style.backgroundPosition = `${size / 2 - (ix / near) * ZOOM}px ${size / 2 - (iy / near) * ZOOM}px`;
+    lens.style.transform = `translate3d(${(pointer.x - frameBox.left) / near - size / 2}px, ${(pointer.y - frameBox.top) / near - size / 2}px, 0)`;
     lens.classList.add('on');
   };
 

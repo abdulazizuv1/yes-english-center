@@ -1,26 +1,28 @@
 /**
  * Main Application Entry Point
- * Orchestrates all modules and application initialization
+ * Everything behind the first screen: Firebase, sign-in, the data and its
+ * sliders, the forms and the level test. src/first-screen.js opens the page
+ * and then imports this module.
  * @module main
  */
 
 // Firebase imports
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { firebaseConfig } from "../config.js?v=20261227";
+import { firebaseConfig } from "../config.js?v=20261228";
 
 // Module imports
-import * as Auth from './modules/auth/auth.js?v=20261227';
-import * as AuthUI from './modules/auth/auth-ui.js?v=20261227';
-import * as DataLoader from './modules/data/data-loader.js?v=20261227';
-import * as UIRenderer from './modules/ui/renderer.js?v=20261227';
-import * as Skeleton from './modules/ui/skeleton.js?v=20261227';
-import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261227';
-import * as Language from './modules/language/language.js?v=20261227';
-import * as Helpers from './modules/utils/helpers.js?v=20261227';
-import * as Callback from './modules/callback/callback.js?v=20261227';
-import * as Performance from './modules/utils/performance.js?v=20261227';
-import * as SmoothScroll from './modules/ui/smooth-scroll.js?v=20261227';
-import * as LevelTest from './modules/level-test/level-test.js?v=20261227';
+import * as Auth from './modules/auth/auth.js?v=20261228';
+import * as AuthUI from './modules/auth/auth-ui.js?v=20261228';
+import * as DataLoader from './modules/data/data-loader.js?v=20261228';
+import * as UIRenderer from './modules/ui/renderer.js?v=20261228';
+import * as Skeleton from './modules/ui/skeleton.js?v=20261228';
+import * as SwiperConfig from './modules/swiper/swiper-config.js?v=20261228';
+import * as Language from './modules/language/language.js?v=20261228';
+import * as Helpers from './modules/utils/helpers.js?v=20261228';
+import * as Callback from './modules/callback/callback.js?v=20261228';
+import * as Performance from './modules/utils/performance.js?v=20261228';
+import * as LevelTest from './modules/level-test/level-test.js?v=20261228';
+import * as Motion from './modules/ui/motion.js?v=20261228';
 
 /**
  * Application State
@@ -109,10 +111,10 @@ function initializeAuth() {
  */
 async function loadAndRenderData() {
   try {
-    // Load data with priority (groups first)
+    // (the requests are already under way: public-lists.js)
     const data = await DataLoader.loadAllData();
 
-    // Render groups first
+    // Render groups
     if (data.groups) {
       const groupsWrapper = document.querySelector("#groups .swiper-wrapper");
       UIRenderer.renderGroups(data.groups, groupsWrapper);
@@ -149,20 +151,25 @@ async function initializeUI() {
   // Initialize Swipers with skeleton content
   AppState.swipers = SwiperConfig.initAllSwipers();
 
-  // Hide loader
-  setTimeout(() => Helpers.hideLoader(), 500);
-
   // Load and render data
   await loadAndRenderData();
-
+  const { glass } = Motion.initMotion();  // already running (first-screen.js); the cards need its tools
+  Motion.dealCards();
+  glass.then(() => setTimeout(fetchPicturesAhead, 700));
 }
 
 /**
- * Initialize Language
+ * The pictures further down take about a second each on their way from the
+ * storage. They set off once the first screen stands, not when the visitor is
+ * already looking at the empty place.
  */
-function initializeLanguage() {
-  Language.initLanguageOnLoad();
-  Language.initLanguageSwitchers();
+function fetchPicturesAhead() {
+  const line = navigator.connection;
+  if (line?.saveData || /2g/.test(line?.effectiveType || '')) return;
+  document.querySelectorAll('section img[loading="lazy"]').forEach((img) => {
+    img.fetchPriority = 'low';
+    img.loading = 'eager';
+  });
 }
 
 /**
@@ -183,20 +190,16 @@ async function startApp() {
     // 2. Initialize Authentication
     initializeAuth();
 
-    // 3. Initialize Language
-    initializeLanguage();
+    // (the language, smooth scrolling and the stage are already up: first-screen.js)
 
-    // 4. Initialize Performance Tracking
+    // 3. Initialize Performance Tracking
     Performance.initPerformanceTracking();
 
-    // 5. Initialize Callback Form
+    // 4. Initialize Callback Form and the level test
     Callback.initCallbackForm();
     LevelTest.initLevelTest();
 
-    // 5b. Smooth scrolling (skipped for reduced motion)
-    SmoothScroll.initSmoothScroll();
-
-    // 6. Initialize UI
+    // 5. Initialize UI
     await initializeUI();
 
     AppState.initialized = true;
@@ -207,12 +210,9 @@ async function startApp() {
   }
 }
 
-/**
- * DOM Content Loaded Event
- */
-document.addEventListener("DOMContentLoaded", () => {
-  startApp();
-});
+// first-screen.js brings this module in, usually long after the page was parsed
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startApp);
+else startApp();
 
 /**
  * Export for testing and debugging
@@ -233,6 +233,7 @@ export default {
 
 // Make modules available globally for debugging
 window.App = {
+  ...window.App,                       // the stage is there already
   startApp,
   Auth,
   AuthUI,

@@ -3,8 +3,8 @@
  * Handles rendering of data cards with animations
  * @module ui/renderer
  */
-import { getCurrentLanguage } from '../language/language.js?v=20261227';
-import { mountMarquee } from './marquee.js?v=20261227';
+import { getCurrentLanguage } from '../language/language.js?v=20261228';
+import { mountMarquee } from './marquee.js?v=20261228';
 
 /** Text from Firestore goes into HTML: never let it become markup. */
 function escapeHtml(value) {
@@ -26,31 +26,6 @@ function formatBand(band) {
 function translated(key, fallback) {
   const entry = window.langArr && window.langArr[key];
   return (entry && entry[getCurrentLanguage()]) || fallback;
-}
-
-/**
- * Lazy load image with Intersection Observer
- * @param {HTMLImageElement} img - Image element
- * @param {string} src - Image source URL
- */
-function setupLazyLoading(img, src) {
-  const imageObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const targetImg = entry.target;
-        targetImg.src = src;
-        targetImg.onload = () => {
-          targetImg.style.opacity = "1";
-        };
-        imageObserver.unobserve(targetImg);
-      }
-    });
-  }, {
-    rootMargin: '50px',
-    threshold: 0.01
-  });
-  
-  imageObserver.observe(img);
 }
 
 /**
@@ -113,7 +88,7 @@ export function renderGroups(groups, wrapper) {
     slide.innerHTML = `
       <div class="group-photo">
         <img
-          data-src="${escapeHtml(group.photoURL)}"
+          src="${escapeHtml(group.photoURL || './image/placeholder.svg')}"
           alt="${escapeHtml(group.name || 'Group photo')}"
           loading="lazy"
           width="400"
@@ -123,7 +98,11 @@ export function renderGroups(groups, wrapper) {
       </div>
       <h3 class="group-title">${escapeHtml(group.name)}</h3>
     `;
-    setupLazyLoading(slide.querySelector("img"), group.photoURL);
+    const img = slide.querySelector("img");
+    const show = () => { img.style.opacity = "1"; };
+    img.onload = show;
+    img.onerror = () => { img.onerror = null; img.src = './image/placeholder.svg'; };
+    if (img.complete && img.naturalWidth) show();
     wrapper.appendChild(slide);
   });
 }

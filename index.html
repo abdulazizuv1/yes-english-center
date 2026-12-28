@@ -33,27 +33,38 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
     
-    <!-- AOS - Animate On Scroll Library -->
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet" crossorigin="anonymous">
-    
     <!-- Swiper CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" crossorigin="anonymous" />
+    <link rel="stylesheet" href="vendor/swiper/swiper-bundle.min.css?v=12.1.2" media="print" onload="this.media='all'">
     
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="style.css?v=20261227">
-    <link rel="stylesheet" href="src/modules/level-test/level-test.css?v=20261227">
-    
-    <style>
-        /* Предотвращение мигания шрифта */
-        body {
-            font-family: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-        body.fonts-loaded {
-            opacity: 1;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css?v=20261228">
+    <link rel="stylesheet" href="src/modules/level-test/level-test.css?v=20261228" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="landing.css?v=20261228">
+
+    <!-- the first screen: the student, the code that moves the page, then the glass word -->
+    <link rel="preload" as="image" href="image/header_img-m.webp" media="(max-width: 900px)" fetchpriority="high">
+    <link rel="preload" as="image" href="image/header_img.webp" media="(min-width: 900.02px)" fetchpriority="high">
+    <link rel="modulepreload" href="/src/first-screen.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/language/language.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/ui/smooth-scroll.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/ui/motion.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/utils/helpers.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/data/public-lists.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/cache/indexeddb.js?v=20261228">
+    <link rel="modulepreload" href="/config.js?v=20261228">
+    <!-- the groups, certificates and feedback are asked for before anything else runs -->
+    <script type="module" async>import { askAhead } from '/src/modules/data/public-lists.js?v=20261228'; askAhead();</script>
+    <link rel="modulepreload" href="/src/modules/stage/index.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/stage.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/swarm.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/kit.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/moods.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/math.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/acts.js?v=20261228">
+    <link rel="modulepreload" href="/src/modules/stage/shaders.js?v=20261228">
+    <link rel="preload" as="fetch" href="/assets/glass/logo.glass?v=20261228" crossorigin fetchpriority="low">
+
+    <script>document.documentElement.classList.add("js")</script>
     
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -97,6 +108,9 @@
         <stop offset="1" stop-color="#764ba2"/>
       </linearGradient>
     </defs>
+    <!-- the YES mark, traced from image/logo.webp (docs/blender/logo.py uses the same outline) -->
+    <linearGradient id="mark-grad" gradientUnits="userSpaceOnUse" x1="14" y1="60" x2="740" y2="190"><stop offset="0" stop-color="#0066f5"/><stop offset="1" stop-color="#764ba2"/></linearGradient>
+    <symbol id="yes-mark" viewBox="11 24 730 192"><path pathLength="1" d="M13.5 62L39 62L77.5 137L38 213.5L128 213.5L168 136L278 62L507 62L511.8 52.9L515.8 46.8L523 38L528.1 33.9L540 26L256 26L158.5 90L130 26L33 26z"/><path pathLength="1" d="M145.5 213.5L649 213.5L666.7 210.3L675.3 207.3L684 203L695.6 195.3L705.3 186.3L710.4 179.5L714.5 171.9L716 167.9L717.6 160L717.6 151.9L717 147.9L714.6 140.3L710.5 133L705 126L697.8 118.9L685 109L671.3 101.4L648.5 90.9L633.9 85.1L612 77.5L606 71.5L605.5 70L605.8 68.3L608.1 64.7L609.9 63.1L614.6 61.4L721 61.5L740 26L604.6 26L590 26.5L573.8 28.6L561 32.6L551 38.7L542.7 45.8L533.9 57L530 63.5L527 70L525.1 79.3L525.5 90L528 97L531.3 101.9L535.6 106.7L544.1 114.3L561.6 123.9L605 145L614 150.1L621 155L626.3 161.6L627.6 163.8L628 166L626.3 170.6L622.4 174.9L620 176.5L613.8 178.2L603 179.5L349 179.5L369 135.5L470 135.5L488 99L388 99L400 71L311 71L254 179.5L164 179.5z"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978"/><path d="M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978"/><path d="M18 9h1.5a1 1 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6 9H4.5a1 1 0 0 1 0-5H6"/></symbol>
     <symbol id="i-book-open-text" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M16 12h2"/><path d="M16 8h2"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/><path d="M6 12h2"/><path d="M6 8h2"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
@@ -137,32 +151,19 @@
   </svg>
   <!-- Skip to content link for accessibility -->
   
-  <!-- Dynamic Background -->
-  <div class="dynamic-bg">
+  <!-- The stage: one WebGL picture behind the page (src/modules/stage).
+       The soft shapes under it are for browsers that cannot draw it. -->
+  <div class="dynamic-bg" aria-hidden="true">
     <div class="bg-blur bg-blur-1"></div>
     <div class="bg-blur bg-blur-2"></div>
     <div class="bg-blur bg-blur-3"></div>
     <div class="bg-blur bg-blur-4"></div>
   </div>
+  <canvas id="stage" aria-hidden="true"></canvas>
 
-  <!-- Glass Particles -->
-  <div class="glass-particles">
-    <div class="particle particle-1"></div>
-    <div class="particle particle-2"></div>
-    <div class="particle particle-3"></div>
-    <div class="particle particle-4"></div>
-    <div class="particle particle-5"></div>
-  </div>
-
-  <!-- Loader -->
-  <div id="loader">
-    <div class="loader-content glass-morphism">
-      <div class="ios-spinner"></div>
-      <div class="loader-text">
-        <h3>YES English Center</h3>
-        <p>Loading your learning journey...</p>
-      </div>
-    </div>
+  <!-- Loader: the outline of the mark is drawn where the glass word will stand -->
+  <div id="loader" role="status" aria-label="YES English Center">
+    <div class="hero-word loader-word"><svg class="mark-line" viewBox="0 0 730 192" aria-hidden="true"><use href="#yes-mark"/></svg></div>
   </div>
   <script>
     // If the page's scripts cannot load (a network or DNS hiccup), what is
@@ -328,7 +329,7 @@
           <!-- Desktop Controls (the language switcher lives in the top bar) -->
           <div class="nav_right">
             <button id="loginBtn" onclick="toggleLogin()" class="glass-btn-nav lng_nav_btn" aria-label="Open login panel">Login</button>
-            <button id="logoutBtn" onclick="logoutUser()" class="glass-btn-nav" style="display: none;" aria-label="Logout">Logout</button>
+            <button id="logoutBtn" onclick="logoutUser()" class="glass-btn-nav lng_nav_logout" style="display: none;">Logout</button>
           </div>
           
           <!-- Mobile Hamburger -->
@@ -362,7 +363,7 @@
             <option value="uz">UZ</option>
           </select>
           <button id="mobileLoginBtn" onclick="toggleLogin(); closeMobileMenu();" class="glass-btn-nav lng_nav_btn" aria-label="Open login panel">Login</button>
-          <button id="mobileLogoutBtn" onclick="logoutUser(); closeMobileMenu();" class="glass-btn-nav" style="display: none;" aria-label="Logout">Logout</button>
+          <button id="mobileLogoutBtn" onclick="logoutUser(); closeMobileMenu();" class="glass-btn-nav lng_nav_logout" style="display: none;">Logout</button>
 
           <!-- on phones the top bar folds away on scroll, so booking and the
                socials live here too -->
@@ -382,95 +383,87 @@
       </div>
     </div>
 
-    <div class="container">
-      <div class="header_main">
-        <div class="header_left">
-          <div class="achievement-badge glass-badge" data-aos="fade-down" data-aos-duration="800">
+    <!-- The first screen. #home is taller than the screen and .hero stays in
+         view while it passes: that is the time the word takes to break up. -->
+    <div class="hero">
+      <div class="hero-word" aria-hidden="true">
+        <svg class="mark-fill" viewBox="0 0 730 192"><use href="#yes-mark"/></svg>
+      </div>
+      <picture>
+        <source media="(max-width: 900px)" srcset="image/header_img-m.webp" width="640" height="960">
+        <img src="image/header_img.webp" alt="A YES student holding an IELTS preparation book" class="hero-image" fetchpriority="high" width="1024" height="1536">
+      </picture>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="achievement-badge glass-badge">
             <span class="badge-icon"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg></span>
             <span class="badge-text lng_hero_badge">Up to 8.5 IELTS</span>
-            <div class="badge-shine"></div>
           </div>
-          <h2 class="lng_header_title" data-aos="fade-up" data-aos-duration="800" data-aos-delay="100">YOUR FUTURE STARTS HERE</h2>
-          <h1 class="lng_header_sub_text" data-aos="fade-up" data-aos-duration="800" data-aos-delay="200">
-            Achieve high <span class="gradient-text">IELTS and SAT</span><br>
-            scores with courses from<br>
-            <span class="gradient-text">the best</span> teachers
-          </h1>
-          <p class="lng_header_sub_text2" data-aos="fade-up" data-aos-duration="800" data-aos-delay="300">Join thousands of successful students who achieved their dreams with YES English Center</p>
-          <div class="cta-buttons" data-aos="fade-up" data-aos-duration="800" data-aos-delay="400">
+          <h1 class="lng_header_sub_text">Unlock top IELTS &amp; SAT scores with expert instructors</h1>
+          <div class="cta-buttons">
             <a href="#contact" class="btn-primary glass-btn-primary">
-              <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>
               <span class="lng_hero_start">Start learning</span>
-              <div class="btn-glow"></div>
             </a>
             <a href="#level-test" class="btn-secondary glass-btn-secondary">
               <svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>
               <span class="lng_hero_level">Free level test</span>
             </a>
           </div>
-          <div class="stats-row" data-aos="fade-up" data-aos-duration="800" data-aos-delay="500">
-            <div class="stat-item glass-stat" data-aos="zoom-in" data-aos-duration="600" data-aos-delay="600">
+        </div>
+        <div class="hero-side">
+          <p class="lng_header_sub_text2">Achieve your goals with us!</p>
+          <div class="stats-row">
+            <div class="stat-item">
               <div class="stat-number">2015</div>
               <div class="stat-label lng_stat_founded">Founded</div>
             </div>
-            <div class="stat-item glass-stat" data-aos="zoom-in" data-aos-duration="600" data-aos-delay="700">
+            <div class="stat-item">
               <div class="stat-number">5000+</div>
               <div class="stat-label lng_stat_students">Students</div>
             </div>
-            <div class="stat-item glass-stat" data-aos="zoom-in" data-aos-duration="600" data-aos-delay="800">
+            <div class="stat-item">
               <div class="stat-number">8.5</div>
               <div class="stat-label lng_stat_best">Highest IELTS</div>
             </div>
           </div>
         </div>
-        <div class="header_right" data-aos="fade-left" data-aos-duration="1000" data-aos-delay="300">
-          <div class="hero-image-container glass-image-container">
-            <div class="glass-frame"></div>
-            <img src="./image/header_img.webp" alt="English Learning" class="hero-image" fetchpriority="high" width="600" height="400">
-            <div class="floating-elements">
-              <div class="floating-item glass-float item-1"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-book-open-text"/></svg></div>
-              <div class="floating-item glass-float item-2"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-target"/></svg></div>
-              <div class="floating-item glass-float item-3"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-star"/></svg></div>
-            </div>
-          </div>
-        </div>
       </div>
+      <div class="hero-cue" aria-hidden="true"><i></i></div>
     </div>
   </header>
 
   <main id="main-content">
-    <section id="results" class="achievments_page glass-section">
-      <div class="container">
-        <div class="section-header" data-aos="fade-up" data-aos-duration="800">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg> <span class="lng_badge_results">Success stories</span></div>
-          <h1 class="lng_results_title">Our Outstanding <span class="gradient-text">Results</span></h1>
-          <p  class="lng_results_sub section-subtitle">See how our students achieve their goals</p>
+    <section id="results" class="results">
+      <div class="container results-head">
+        <div class="results-copy">
+          <h2 class="title lng_results_title" data-split>Our results</h2>
+          <p class="lead lng_results_sub">See how our students achieve their goals</p>
+          <a class="btn-pill btn-pill--dark" href="https://t.me/yescenter_uz" target="_blank" rel="noopener">
+            <span class="lng_topbar_cta">Book a consultation</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+          </a>
+        </div>
+        <div class="results-band">
+          <div class="glass-spot" data-glass="band" role="img" aria-label="8.5"><b aria-hidden="true">8.5</b></div>
+          <span class="lng_stat_best">Highest IELTS</span>
         </div>
       </div>
-      <!-- Results scroll by continuously; hover a certificate to magnify it,
-           tap or press Enter to open it large (src/modules/ui/marquee.js) -->
-      <div class="results-marquee" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
+      <!-- Results scroll by continuously along a curved wall; hover a certificate
+           to magnify it, tap or press Enter to open it large (src/modules/ui/marquee.js) -->
+      <div class="results-marquee">
         <div class="results-track" role="list" aria-label="Student results"></div>
-      </div>
-      <div class="container results-cta" data-aos="fade-up">
-        <a class="btn-pill btn-pill--dark" href="https://t.me/yescenter_uz" target="_blank" rel="noopener">
-          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>
-          <span class="lng_topbar_cta">Book a consultation</span>
-        </a>
       </div>
     </section>
 
     <!-- Free level test: the intro below, the questions drawn into
          [data-lt="quiz"], the result in #levelResult (src/modules/level-test) -->
     <section id="level-test" class="lt-section" aria-labelledby="lt-heading">
-      <div class="lt-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="container">
-        <div class="lt-shell" data-aos="fade-up" data-aos-duration="800">
+        <div class="lt-shell">
           <div class="lt-intro" data-lt="intro">
             <div class="lt-intro-copy">
-              <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg> <span class="lng_lt_badge">Free level test</span></div>
-              <h1 id="lt-heading" class="lt-title lng_lt_title">What is your <span class="gradient-text">English level?</span></h1>
-              <p class="lt-lead-text lng_lt_sub">Twenty questions on grammar, vocabulary and reading. Find out where you stand on the international CEFR scale — and what it takes to reach your goal.</p>
+              <h2 id="lt-heading" class="title lng_lt_title" data-split>What is your <span class="gradient-text">English level?</span></h2>
+              <p class="lead lng_lt_sub">Twenty questions on grammar, vocabulary and reading. Find out where you stand on the international CEFR scale — and what it takes to reach your goal.</p>
               <ul class="lt-facts">
                 <li><svg class="icon" aria-hidden="true"><use href="#i-list-checks"/></svg><span class="lng_lt_fact_q">20 questions</span></li>
                 <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="lng_lt_fact_time">About 7 minutes</span></li>
@@ -502,15 +495,19 @@
                   <li><b>C</b>will have</li>
                 </ul>
               </div>
-              <div class="lt-scale">
-                <span style="--h:30%">A1</span>
-                <span style="--h:46%">A2</span>
-                <span style="--h:62%">B1</span>
-                <span style="--h:80%" class="is-you">B2</span>
-                <span style="--h:100%">C1</span>
+              <div class="lt-steps">
+                <div class="glass-spot" data-glass="steps"><svg class="icon icon--grad"><use href="#i-trending-up"/></svg></div>
+                <span data-rung="0">A1</span><span data-rung="1">A2</span><span data-rung="2">B1</span><span data-rung="3">B2</span><span data-rung="4">C1</span>
               </div>
-              <div class="lt-float lt-float--1"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-target"/></svg><span>CEFR A1–C1</span></div>
-              <div class="lt-float lt-float--2"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-sparkles"/></svg><span>IELTS ≈</span></div>
+            </div>
+          </div>
+
+          <!-- while the test runs: the question's glass object, and the word the answers build -->
+          <div class="lt-arena" aria-hidden="true">
+            <div class="lt-stage"></div>
+            <div class="lt-build">
+              <div class="lt-word"><svg class="mark-line" viewBox="0 0 730 192"><use href="#yes-mark"/></svg></div>
+              <p class="lng_lt_build">Every answer adds a piece</p>
             </div>
           </div>
 
@@ -524,57 +521,46 @@
       </div>
     </section>
 
-    <section id="about-us" class="about-section">
-      <div class="container">
-        <div class="section-header" data-aos="fade-up">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-graduation-cap"/></svg> <span class="lng_badge_story">Our story</span></div>
-          <h1 class="lng_about_us">About us</h1>
+    <section id="about-us" class="about">
+      <div class="container about-top">
+        <div class="about-words">
+          <h2 class="title lng_about_us" data-split>About us</h2>
+          <p class="about-story lng_about_us_info">Founded in 2015, YES English Center has become one of the      leading language institutions in the region. Our center is known for delivering high-quality education, professional teachers, and proven strategies for international exams. We proudly hold a record of outstanding student achievements, with our highest IELTS score reaching 8.5. At YES, we believe in personalized learning, discipline, and constant progress — helping each student unlock their true potential. Join us and take your first step toward international success.</p>
         </div>
-        <div class="about-bento">
-          <article class="bento-card bento-story" data-aos="fade-up">
-            <p class="lng_about_us_info">Founded in 2015, YES English Center has become one of the leading language institutions in the region. Our center is known for delivering high-quality education, professional teachers, and proven strategies for international exams.</p>
-            <a class="btn-pill btn-pill--dark" href="https://t.me/yescenter_uz" target="_blank" rel="noopener">
-              <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>
-              <span class="lng_topbar_cta">Book a consultation</span>
-            </a>
-          </article>
-          <figure class="bento-card bento-photo" data-aos="fade-up" data-aos-delay="80">
-            <img src="./image/yes_info.jpeg" alt="Students at YES English Center" loading="lazy">
-            <figcaption class="bento-photo-chip">
-              <strong>10+</strong>
-              <span class="lng_years_exp">years of experience</span>
-            </figcaption>
-          </figure>
-          <article class="bento-card bento-feature" data-aos="fade-up" data-aos-delay="0">
-            <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg></span>
-            <h3 class="lng_feat_record">Record achievement</h3>
-            <p class="lng_feat_record_p">Our highest IELTS score: 8.5</p>
-            <svg class="icon bento-deco" aria-hidden="true"><use href="#i-trophy"/></svg>
-          </article>
-          <article class="bento-card bento-feature" data-aos="fade-up" data-aos-delay="80">
-            <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-presentation"/></svg></span>
-            <h3 class="lng_feat_teachers">Expert teachers</h3>
-            <p class="lng_feat_teachers_p">Certified and experienced professionals</p>
-            <svg class="icon bento-deco" aria-hidden="true"><use href="#i-presentation"/></svg>
-          </article>
-          <article class="bento-card bento-feature" data-aos="fade-up" data-aos-delay="160">
-            <span class="bento-icon"><svg class="icon" aria-hidden="true"><use href="#i-trending-up"/></svg></span>
-            <h3 class="lng_feat_results">Proven results</h3>
-            <p class="lng_feat_results_p">A personal approach for every student</p>
-            <svg class="icon bento-deco" aria-hidden="true"><use href="#i-trending-up"/></svg>
-          </article>
-        </div>
+        <figure class="about-photo">
+          <div class="about-photo-frame" data-picture="slit" data-pan="-0.35"><img src="./image/yes_info.webp" alt="The YES English Center building" loading="lazy" width="800" height="1200"></div>
+          <figcaption>
+            <strong>10+</strong>
+            <span class="lng_years_exp">years of experience</span>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="container about-trio">
+        <article class="pane">
+          <div class="glass-spot" data-glass="trophy" data-glass-inside aria-hidden="true"><svg class="icon icon--grad"><use href="#i-trophy"/></svg></div>
+          <h3 class="lng_feat_record">Record achievement</h3>
+          <p class="lng_feat_record_p">Our highest IELTS score: 8.5</p>
+        </article>
+        <article class="pane">
+          <div class="glass-spot" data-glass="cap" data-glass-inside aria-hidden="true"><svg class="icon icon--grad"><use href="#i-graduation-cap"/></svg></div>
+          <h3 class="lng_feat_teachers">Expert teachers</h3>
+          <p class="lng_feat_teachers_p">Certified and experienced professionals</p>
+        </article>
+        <article class="pane">
+          <div class="glass-spot" data-glass="target" data-glass-inside aria-hidden="true"><svg class="icon icon--grad"><use href="#i-target"/></svg></div>
+          <h3 class="lng_feat_results">Proven results</h3>
+          <p class="lng_feat_results_p">A personal approach for every student</p>
+        </article>
       </div>
     </section>
 
-    <section id="groups" class="teachers_page glass-section" aria-labelledby="groups-heading">
+    <section id="groups" class="groups" aria-labelledby="groups-heading">
       <div class="container">
-        <div class="section-header" data-aos="fade-up" data-aos-duration="800">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> <span class="lng_badge_team">Our team</span></div>
-          <h1 id="groups-heading" class="lng_teacher_title">Meet Our <span class="gradient-text">Expert Groups</span></h1>
-          <p class="lng_groups_sub section-subtitle">Experienced teachers dedicated to your success</p>
+        <div class="head">
+          <h2 id="groups-heading" class="title lng_teacher_title" data-split>Our Groups</h2>
+          <p class="lead lng_groups_sub">Experienced teachers dedicated to your success</p>
         </div>
-        <div class="swiper mySwiper glass-swiper" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
+        <div class="swiper mySwiper glass-swiper">
           <div class="swiper-wrapper">
             <!-- Cards will be dynamically added here by main.js -->
           </div>
@@ -587,14 +573,16 @@
       </div>
     </section>
 
-    <section id="feedbacks" class="feedback_page">
+    <section id="feedbacks" class="feedbacks">
       <div class="container">
-        <div class="section-header" data-aos="fade-up" data-aos-duration="800">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-message-square-quote"/></svg> <span class="lng_badge_feedback">Testimonials</span></div>
-          <h1 class="lng_feedbacks_title">What Our <span class="gradient-text">Students Say</span></h1>
-          <p class="lng_feadback_sub section-subtitle">Real feedback from real students</p>
+        <div class="head head--spot">
+          <div class="glass-spot" data-glass="bubble" aria-hidden="true"><svg class="icon icon--grad"><use href="#i-message-square-quote"/></svg></div>
+          <div>
+            <h2 class="title lng_feedbacks_title" data-split>Students Feedback</h2>
+            <p class="lead lng_feadback_sub">Real feedback from real students</p>
+          </div>
         </div>
-        <div class="swiper swiper2 mySwiper2 glass-swiper" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="200">
+        <div class="swiper swiper2 mySwiper2 glass-swiper">
           <div class="swiper-wrapper">
             
           </div>
@@ -607,45 +595,24 @@
       </div>
     </section>
 
-    <section id="contact" class="contact">
-      <div class="container">
-        <div class="contact_left" data-aos="fade-right" data-aos-duration="1000">
-          <img class="con_line" src="./image/contact_line.png" alt="">
-          <div class="contact-image-wrapper glass-image-container">
-            <div class="glass-frame"></div>
-            <img class="con_img" src="./image/con_example.png" alt="Contact YES English Center" loading="lazy" width="500" height="400">
-            <div class="contact-badge glass-floating-badge">
-              <span class="badge-icon"><svg class="icon" aria-hidden="true"><use href="#i-headset"/></svg></span>
-              <span class="lng_available">Available 24/7</span>
-            </div>
-          </div>
+    <section id="contact" class="reach">
+      <div class="container reach-grid">
+        <div class="reach-visual">
+          <div class="reach-photo" data-picture="corner"><img src="./image/con_example.webp" alt="Three YES students at their laptops" loading="lazy" width="536" height="320"></div>
+          <div class="glass-spot" data-glass="phone" aria-hidden="true"><svg class="icon icon--grad"><use href="#i-phone-call"/></svg></div>
         </div>
-        <div class="contact_right" data-aos="fade-left" data-aos-duration="1000">
-          <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-phone-call"/></svg> <span class="lng_badge_start">Get started</span></div>
-          <h1 class="lng_contact_info" data-aos="fade-left" data-aos-duration="800" data-aos-delay="100">Join <span class="gradient-text">YES</span> – one of the <span class="gradient-text">leading</span> English learning centers in the region!</h1>
-          <p class="lng_info_sub" data-aos="fade-left" data-aos-duration="800" data-aos-delay="200">Ready to transform your English skills? Contact us today and take the first step towards your international success.</p>
-          <div class="contact-features" data-aos="fade-left" data-aos-duration="800" data-aos-delay="300">
-            <div class="contact-feature glass-check">
-              <span class="feature-icon"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-circle-check"/></svg></span>
-              <span class="lng_chip_consult">Free consultation</span>
-            </div>
-            <div class="contact-feature glass-check">
-              <span class="feature-icon"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-circle-check"/></svg></span>
-              <span class="lng_chip_schedule">Flexible schedules</span>
-            </div>
-            <div class="contact-feature glass-check">
-              <span class="feature-icon"><svg class="icon icon--grad" aria-hidden="true"><use href="#i-circle-check"/></svg></span>
-              <span class="lng_chip_guidance">Expert guidance</span>
-            </div>
-          </div>
-          <a href="tel:+998972717772" class="contact-btn-wrapper" data-aos="zoom-in" data-aos-duration="800" data-aos-delay="400">
-            <button class="glass-cta">
-              <span class="btn-content">
-                <span class="btn-icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>
-                <span class="btn-text lng_contact_btn">Call Now!</span>
-              </span>
-              <div class="btn-ripple"></div>
-            </button>
+        <div class="reach-copy">
+          <h2 class="title title--mid lng_contact_info" data-split>Join YES – one of the leading English learning centers in the region!</h2>
+          <p class="lead lng_info_sub">Start your journey by calling us</p>
+          <ul class="reach-list">
+            <li><svg class="icon icon--grad" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="lng_chip_consult">Free consultation</span></li>
+            <li><svg class="icon icon--grad" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="lng_chip_schedule">Flexible schedules</span></li>
+            <li><svg class="icon icon--grad" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="lng_chip_guidance">Expert guidance</span></li>
+            <li><svg class="icon icon--grad" aria-hidden="true"><use href="#i-headset"/></svg><span class="lng_available">Available 24/7</span></li>
+          </ul>
+          <a href="tel:+998972717772" class="btn-primary glass-btn-primary reach-call">
+            <svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>
+            <span class="lng_contact_btn">Call now!</span>
           </a>
         </div>
       </div>
@@ -654,11 +621,11 @@
     <!-- Feedback Form / Обратная форма -->
     <section id="callback-form" class="callback-section">
       <div class="container">
-        <div class="callback-wrapper glass-morphism" data-aos="fade-up" data-aos-duration="800">
-          <div class="callback-header" data-aos="fade-up" data-aos-duration="800" data-aos-delay="100">
-            <div class="section-badge glass-badge"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg> <span class="lng_callback_badge">Get in Touch</span></div>
-            <h2 class="lng_callback_title">Contact <span class="gradient-text">Us</span></h2>
-            <p class="lng_callback_subtitle">Describe your request and we will help you</p>
+        <div class="ask">
+          <div class="ask-head">
+            <h2 class="title lng_callback_title" data-split>Contact Us</h2>
+            <p class="lead lng_callback_subtitle">Describe your request and we will help you</p>
+            <div class="glass-spot" data-glass="plane" data-glass-inside aria-hidden="true"><svg class="icon icon--grad"><use href="#i-mail"/></svg></div>
           </div>
           <form class="callback-form" id="callbackForm" onsubmit="event.preventDefault();" autocomplete="off">
             <div class="callback-fields">
@@ -693,7 +660,28 @@
         </div>
       </div>
     </section>
+
+    <!-- The end of the page: the pieces are the word again -->
+    <section id="finale" class="finale" aria-labelledby="finale-line">
+      <div class="container">
+        <div class="finale-word" aria-hidden="true"><svg class="mark-fill" viewBox="0 0 730 192"><use href="#yes-mark"/></svg></div>
+        <h2 id="finale-line" class="lng_header_title">YOUR FUTURE STARTS HERE</h2>
+        <div class="cta-buttons">
+          <a class="btn-primary glass-btn-primary" href="https://t.me/yescenter_uz" target="_blank" rel="noopener"><span class="lng_topbar_cta">Book a consultation</span></a>
+          <a class="btn-secondary glass-btn-secondary" href="#level-test"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg><span class="lng_hero_level">Free level test</span></a>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- How far down the page we are: the mark fills up; a click goes on to the next part -->
+  <button type="button" class="trail" aria-label="Next section" hidden>
+    <span class="trail-mark" aria-hidden="true">
+      <svg class="mark-line" viewBox="0 0 730 192"><use href="#yes-mark"/></svg>
+      <svg class="mark-fill" viewBox="0 0 730 192"><use href="#yes-mark"/></svg>
+    </span>
+    <span class="trail-name"></span>
+  </button>
 
   <!-- the level test's result page (src/modules/level-test) -->
   <dialog class="lt-result" id="levelResult" aria-label="Your English level"></dialog>
@@ -717,28 +705,27 @@
           <img src="./image/logo.webp" alt="YES Logo" class="footer-logo">
           <div class="footer-brand">
             <h3>YES English Center</h3>
-            <p>Your Future Starts Here</p>
           </div>
         </div>
-        <h3 class="lng_footer_left_title">Contact Information</h3>
+        <h3 class="lng_footer_left_title">Contact Us</h3>
         <div class="contact-info">
           <div class="contact-item glass-contact">
             <span class="contact-icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>
             <div>
-              <p class="contact-label">Call us:</p>
+              <p class="contact-label lng_footer_left_call">Call us:</p>
               <a class="lng_con_name" href="tel:+998972717772">+998 (97) 271 77 72</a>
             </div>
           </div>
           <div class="contact-item glass-contact">
             <span class="contact-icon"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg></span>
             <div>
-              <p class="contact-label">Location:</p>
-              <p>город Фергана, ул. А.Навои 72<br>Напротив Теннисного корта</p>
+              <p class="contact-label lng_footer_address_label">Location:</p>
+              <p class="lng_footer_address">72 Alisher Navoi Street, Fergana<br>Opposite the tennis court</p>
             </div>
           </div>
         </div>
         <div class="social-section">
-          <p class="social-title">Follow Us</p>
+          <p class="social-title lng_footer_follow">Follow us</p>
           <div class="logo">
             <a target="_blank" href="https://www.instagram.com/yescenteruz/" class="social-link glass-social ig">
               <img src="./image/ig.png" alt="Instagram">
@@ -754,16 +741,16 @@
       <div class="footer_center">
         <h2 class="lng_footer_center_title">Quick Links</h2>
         <div class="footer-links">
-          <a class="lng_nav_home footer-link glass-link" href="#"><span>Home</span></a>
-          <a class="lng_nav_teachers footer-link glass-link" href="#groups"><span>Groups</span></a>
-          <a class="lng_about_us_n_f footer-link glass-link" href="#about-us"><span>About Us</span></a>
-          <a class="lng_nav_results footer-link glass-link" href="#results"><span>Results</span></a>
-          <a class="lng_nav_feedbacks footer-link glass-link" href="#feedbacks"><span>Feedback</span></a>
-          <a class="lng_nav_contact footer-link glass-link" href="#contact"><span>Contact</span></a>
+          <a class="lng_nav_home footer-link glass-link" href="#">Home</a>
+          <a class="lng_nav_teachers footer-link glass-link" href="#groups">Groups</a>
+          <a class="lng_about_us_n_f footer-link glass-link" href="#about-us">About Us</a>
+          <a class="lng_nav_results footer-link glass-link" href="#results">Results</a>
+          <a class="lng_nav_feedbacks footer-link glass-link" href="#feedbacks">Feedback</a>
+          <a class="lng_nav_contact footer-link glass-link" href="#contact">Contact</a>
         </div>
       </div>
       <div class="footer_right">
-        <h3>Find Us</h3>
+        <h3 class="lng_footer_map">Find us</h3>
         <div class="map-container glass-map">
           <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1382.3976920393861!2d71.78132095936523!3d40.36552145617315!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x38bb84bc0317a6bd%3A0x7b071af85c3f8719!2sYES%20English%20Center!5e0!3m2!1sru!2s!4v1752496438099!5m2!1sru!2s" width="400" height="300" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="YES English Center Location"></iframe>
         </div>
@@ -772,22 +759,24 @@
     <div class="footer-bottom glass-bottom">
       <div class="container">
         <div class="footer-bottom-content">
-          <p>&copy; 2026 YES English Center. All rights reserved. Empowering students since 2015</p>
+          <p class="lng_footer_rights">&copy; 2026 YES English Center. All rights reserved. Empowering students since 2015</p>
         </div>
       </div>
     </div>
   </footer>
 
-<script src="https://unpkg.com/aos@2.3.1/dist/aos.js" defer></script>
+<!-- Libraries, kept on our own server: a CDN that answers 403 or not at all must not take the page down.
+     GSAP: standard licence, https://gsap.com/standard-license. Lenis and Swiper: MIT (Swiper is fetched by first-screen.js). -->
+<script src="vendor/gsap/gsap.min.js?v=3.15.1" defer></script>
+<script src="vendor/gsap/ScrollTrigger.min.js?v=3.15.1" defer></script>
+<script src="vendor/gsap/SplitText.min.js?v=3.15.1" defer></script>
+<script src="vendor/lenis/lenis.min.js?v=1.3.19" defer></script>
 
-<script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>
+<script src="lang.js?v=20261228" type="module"></script>
+<script src="glass-effects.js?v=20261228" type="module"></script>
 
-<script src="lang.js?v=20261227" type="module" defer></script>
-
-<script src="glass-effects.js?v=20261227" type="module" defer></script>
-
-<script type="module" src="src/main.js?v=20261227"></script>
+<!-- opens the page, then brings in src/main.js (Firebase, the data, the sliders, the level test) -->
+<script src="src/first-screen.js?v=20261228" type="module"></script>
 
 <!-- Service Worker Registration -->
 <script>
@@ -802,45 +791,6 @@
         });
     });
   }
-</script>
-
-<script>
-  // Initialize AOS (Animate On Scroll) after it loads
-  if (typeof AOS !== 'undefined') {
-    AOS.init({
-      duration: 700,
-      easing: 'ease-out-cubic',
-      once: true,
-      offset: 40,
-      delay: 0,
-    });
-  } else {
-    window.addEventListener('load', () => {
-      if (typeof AOS !== 'undefined') {
-        AOS.init({
-          duration: 700,
-          easing: 'ease-out-cubic',
-          once: true,
-          offset: 40,
-          delay: 0,
-        });
-      }
-    });
-  }
-
-  // Font loading optimization (prevent FOUT - Flash of Unstyled Text)
-  document.fonts.ready.then(function () {
-    document.body.classList.add('fonts-loaded');
-  });
-
-  // Fallback for older browsers
-  window.addEventListener('load', function() {
-    setTimeout(function() {
-      document.body.classList.add('fonts-loaded');
-    }, 100);
-  });
-
-  // Performance monitoring removed - will be implemented in performance.js module
 </script>
 </body>
 </html>

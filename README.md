@@ -22,12 +22,14 @@
 - **AI-проверка письма** — Claude оценивает IELTS Writing по официальным дескрипторам с аннотацией ошибок (лимит 2/нед на студента).
 - **Проверка Reading Analysis** — Claude проверяет таблицы анализа текста (5/нед).
 - **Админка** — CRUD по тестам всех типов, управление пользователями/группами через Cloud Functions, результаты всех студентов.
-- Лендинг: 3 языка (en/ru/uz), Swiper, кэширование Firestore-данных (память → IndexedDB, TTL 30 мин), Service Worker.
+- Лендинг: живая 3D-сцена из стекла (WebGL2, модели из Blender, GSAP), тест уровня, 3 языка (en/ru/uz), кэширование Firestore-данных (память → IndexedDB, TTL 30 мин), Service Worker.
 
 ## Структура
 
 ```
-index.html, style.css, lang.js     лендинг
+index.html, style.css, landing.css, lang.js   лендинг
+assets/glass/, docs/blender/       3D-модели лендинга и скрипты Blender, которые их делают
+vendor/                            GSAP, Swiper, Lenis (свои копии, без CDN)
 src/modules/                       модули лендинга (auth, data, cache, ui, language, callback…)
 sw.js                              Service Worker (при изменении статики — поднять версию кэша)
 pages/mock/                        мок-тесты: reading/ listening/ writing/ full/ + страницы результатов

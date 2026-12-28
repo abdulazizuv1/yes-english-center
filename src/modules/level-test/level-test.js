@@ -19,10 +19,10 @@
  * @module level-test/level-test
  */
 
-import { QUESTIONS, PARTS, PASSAGE, TEST_VERSION, choiceValue, score } from './questions.js?v=20261227';
-import { T, LEVEL_COPY } from './i18n.js?v=20261227';
-import { getCurrentLanguage } from '../language/language.js?v=20261227';
-import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261227';
+import { QUESTIONS, PARTS, PASSAGE, TEST_VERSION, choiceValue, score } from './questions.js?v=20261228';
+import { T, LEVEL_COPY } from './i18n.js?v=20261228';
+import { getCurrentLanguage } from '../language/language.js?v=20261228';
+import { scrollToTarget } from '../ui/smooth-scroll.js?v=20261228';
 
 const ENDPOINT = 'https://us-central1-yes-english-center.cloudfunctions.net/submitLevelTest';
 const TELEGRAM = 'https://t.me/yescenter_uz';
@@ -119,6 +119,9 @@ function icon(name, cls = 'icon') {
 
 /* ───────────────────────── the test ───────────────────────── */
 
+/** How long an answer stays on screen before the next question comes, ms. */
+const ADVANCE = 950;
+
 function partProgress() {
   return PARTS.map((p) => {
     const idx = QUESTIONS.map((q, i) => (q.part === p.id ? i : -1)).filter((i) => i >= 0);
@@ -139,6 +142,8 @@ function renderQuiz({ direction = 0, focus = false } = {}) {
   const allAnswered = state.answers.every((a) => a != null);
   const hint = q.kind === 'tfng' ? tr.partHint.tfng : tr.partHint[q.part];
   const passageOpen = quizEl.dataset.passage !== 'closed';
+  root.classList.toggle('is-reading', !!q.passage);
+  const read = quizEl.querySelector('.lt-passage')?.scrollTop || 0;      // on a phone the text scrolls in its own box
 
   quizEl.innerHTML = `
     <div class="lt-quiz-head">
@@ -183,17 +188,28 @@ function renderQuiz({ direction = 0, focus = false } = {}) {
              <span>${esc(chosen != null ? tr.next : tr.skip)}</span>${icon('chevron-right')}</button>`}
     </div>`;
 
+  if (read) quizEl.querySelector('.lt-passage')?.scrollTo(0, read);
   if (focus) quizEl.querySelector('.lt-option[tabindex="0"]')?.focus({ preventScroll: true });
 }
 
+/** Tells the stage behind the page (src/modules/stage) what happens in the test. */
+const tell = (name, detail = {}) => document.dispatchEvent(new CustomEvent(`yes:lt-${name}`, {
+  detail: { index: state.index, answered: state.answers.filter((a) => a != null).length, ...detail },
+}));
+
 function choose(value) {
   clearTimeout(advanceTimer);
+  const button = quizEl.querySelector(`.lt-option[data-value="${CSS.escape(value)}"]`);
+  const at = button?.getBoundingClientRect();
+  const option = [...quizEl.querySelectorAll('.lt-option')].indexOf(button);
   state.answers[state.index] = value;
   save();
   renderQuiz({ focus: true });
+  // the answer sets the stage in motion; it never says whether it was right
+  if (at) tell('answer', { option: Math.max(0, option), x: at.left + 28, y: at.top + at.height / 2 });
   if (state.index < QUESTIONS.length - 1) {
-    // a moment to see the choice land in the sentence, then on
-    advanceTimer = setTimeout(() => go(1), reducedMotion() ? 120 : 520);
+    // time to see the choice land in the sentence and the object act, then on
+    advanceTimer = setTimeout(() => go(1), reducedMotion() ? 120 : ADVANCE);
   }
 }
 
@@ -204,9 +220,27 @@ function go(step) {
   state.index = next;
   save();
   renderQuiz({ direction: step, focus: true });
+  tell('question');
+  settle();
+}
+
+/** The page has slipped away from the test: bring the question back. What does not fit the screen may stay scrolled. */
+function settle() {
+  const off = -root.getBoundingClientRect().top;
+  const room = Math.max(0, root.offsetHeight - window.innerHeight);
+  if (off < -40 || off > room + 40) scrollToTarget(root);
+}
+
+/**
+ * The test makes its section taller and shorter. The browser would keep what
+ * lies below it in place and move the test instead (scroll anchoring).
+ */
+function holdPage(on) {
+  document.documentElement.style.overflowAnchor = on ? 'none' : '';
 }
 
 function startTest({ resume = false } = {}) {
+  holdPage(true);
   if (!resume) {
     state = fresh();
     save();
@@ -217,7 +251,8 @@ function startTest({ resume = false } = {}) {
   quizEl.hidden = false;
   renderQuiz({ focus: true });
   if (!state.token) fetchToken();
-  scrollToTarget(root.querySelector('.lt-shell'));
+  tell('question');
+  scrollToTarget(root);
 }
 
 async function finishTest() {
@@ -228,26 +263,40 @@ async function finishTest() {
   track('level_test_complete', { level: r.level.id, score: r.score });
 
   // a short, honest pause: the result feels earned, and the reveal plays
+  root.classList.remove('is-reading');
+  root.classList.add('is-finishing');
   quizEl.hidden = true;
   const busy = root.querySelector('[data-lt="analysing"]');
   busy.hidden = false;
+  scrollToTarget(root);
+  tell('finish');
   const line = busy.querySelector('.lt-analysing-text');
   const lines = t().analysing;
   const steps = reducedMotion() ? 1 : lines.length;
   for (let i = 0; i < steps; i++) {
     line.textContent = lines[i];
-    await wait(reducedMotion() ? 200 : 520);
+    await wait(reducedMotion() ? 200 : 640);
   }
-  busy.hidden = true;
-  showIntroAgain();
   openResult(r);
+
+  // the finished word stays whole until the opening result has covered it
+  const leave = () => {
+    if (!root.classList.contains('is-finishing')) return;
+    busy.hidden = true;
+    showIntroAgain();
+  };
+  setTimeout(leave, reducedMotion() ? 0 : 1000);
+  dialog.addEventListener('close', leave, { once: true });
 }
 
 function showIntroAgain() {
-  root.classList.remove('is-testing');
+  root.classList.remove('is-testing', 'is-reading', 'is-finishing');
+  tell('leave');
   quizEl.hidden = true;
   root.querySelector('[data-lt="intro"]').hidden = false;
   refreshIntro();
+  scrollToTarget(root, { immediate: true });              // where the visitor will be when the result closes
+  requestAnimationFrame(() => holdPage(false));
 }
 
 /** The intro's button says "continue" / "see your result" when there is one. */

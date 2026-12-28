@@ -12,8 +12,9 @@ import {
   orderBy,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-import * as memoryCache from './data-cache.js?v=20261227';
-import * as indexedDBCache from '../cache/indexeddb.js?v=20261227';
+import * as memoryCache from './data-cache.js?v=20261228';
+import * as indexedDBCache from '../cache/indexeddb.js?v=20261228';
+import { publicList } from './public-lists.js?v=20261228';
 
 let db = null;
 
@@ -41,6 +42,11 @@ export function initFirestore(firebaseApp) {
   db = getFirestore(firebaseApp);
 }
 
+async function fromLibrary(collectionName) {
+  const snapshot = await getDocs(query(collection(db, collectionName), orderBy("createdAt", "desc")));
+  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+}
+
 /**
  * Generic function to load data with multi-level caching
  * @param {string} collectionName - Firebase collection name
@@ -61,14 +67,8 @@ async function loadDataWithCache(collectionName, cacheKey) {
     return newestFirst(indexedDBCached);
   }
 
-  // Level 3: Load from Firebase
-  const q = query(collection(db, collectionName), orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
-  
-  const data = [];
-  snapshot.forEach((doc) => {
-    data.push({ id: doc.id, ...doc.data() });
-  });
+  // Level 3: Load from Firestore: one plain request, the library only if that fails
+  const data = await publicList(collectionName).catch(() => fromLibrary(collectionName));
   const sorted = newestFirst(data);
 
   // Save to both caches
@@ -103,47 +103,16 @@ export async function loadFeedbacks() {
 }
 
 /**
- * Load all data with priority (groups first, then others in parallel)
+ * Load all three lists at once
  * @returns {Promise<Object>} Object with groups, results, and feedbacks
  */
 export async function loadAllData() {
-  const result = {
-    groups: null,
-    results: null,
-    feedbacks: null,
-    errors: {}
-  };
-
-  try {
-    // Priority: Load groups first (visible on page load)
-    try {
-      result.groups = await loadGroups();
-    } catch (error) {
-      result.errors.groups = error;
-    }
-
-    // Load results and feedbacks in parallel
-    const [resultsData, feedbacksData] = await Promise.allSettled([
-      loadResults(),
-      loadFeedbacks()
-    ]);
-
-    if (resultsData.status === 'fulfilled') {
-      result.results = resultsData.value;
-    } else {
-      result.errors.results = resultsData.reason;
-    }
-
-    if (feedbacksData.status === 'fulfilled') {
-      result.feedbacks = feedbacksData.value;
-    } else {
-      result.errors.feedbacks = feedbacksData.reason;
-    }
-
-  } catch (error) {
-    result.errors.general = error;
-  }
-
+  const result = { groups: null, results: null, feedbacks: null, errors: {} };
+  const answers = await Promise.allSettled([loadGroups(), loadResults(), loadFeedbacks()]);
+  ['groups', 'results', 'feedbacks'].forEach((name, i) => {
+    if (answers[i].status === 'fulfilled') result[name] = answers[i].value;
+    else result.errors[name] = answers[i].reason;
+  });
   return result;
 }
 

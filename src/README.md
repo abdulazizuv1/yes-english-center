@@ -19,7 +19,12 @@ src/
 │   ├── ui/
 │   │   ├── skeleton.js       # Skeleton screen loaders
 │   │   ├── renderer.js       # Data rendering functions
-│   │   └── animations.js     # UI animations (future)
+│   │   ├── motion.js         # How the page moves (GSAP)
+│   │   ├── marquee.js        # The wall of certificates
+│   │   └── smooth-scroll.js  # Lenis, links to sections
+│   │
+│   ├── stage/                 # The glass picture behind the page (WebGL2);
+│   │                          # weld.js joins the pieces into the whole word
 │   │
 │   ├── swiper/
 │   │   └── swiper-config.js  # Swiper initialization & config
@@ -30,7 +35,8 @@ src/
 │   └── utils/
 │       └── helpers.js        # Utility functions
 │
-└── main.js                    # Application orchestrator (entry point)
+├── first-screen.js            # Entry point: opens the page
+└── main.js                    # Everything behind the first screen
 ```
 
 ---
@@ -321,24 +327,22 @@ if (Helpers.isMobile()) {
 
 ---
 
-## 🚀 Main Application (`main.js`)
+## 🚀 Main Application (`first-screen.js`, then `main.js`)
 
-The orchestrator that initializes and coordinates all modules.
+`first-screen.js` opens the page, `main.js` initializes and coordinates the rest.
 
 ### Initialization Flow:
 
 ```
-1. Initialize Firebase
+first-screen.js
+1. Language, smooth scrolling
+2. Glass stage and page motion (ui/motion.js, stage/)
+3. Loader leaves (the glass is ready, or 2.6 s have passed)
    ↓
-2. Initialize Authentication
-   ↓
-3. Initialize Language
-   ↓
-4. Initialize UI
-   ├── Show skeleton loaders
-   ├── Initialize Swipers
-   ├── Hide main loader
-   └── Load and render data
+main.js
+4. Firebase, authentication
+5. Contact form, level test
+6. Skeletons, sliders, data
 ```
 
 ### Global Access:

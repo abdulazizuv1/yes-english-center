@@ -51,6 +51,7 @@ export function setLanguage(lang) {
   }
 
   // apply immediately without hard reload
+  document.documentElement.lang = lang;
   updateLanguageSelectors(lang);
   applyTranslations(lang);
   // parts of the page that write their own words (the level test) follow
@@ -129,6 +130,7 @@ export function initLanguageOnLoad() {
     window.location.replace(`${window.location.pathname}${window.location.search}${expectedHash}`);
   }
 
+  document.documentElement.lang = currentLang;
   updateLanguageSelectors(currentLang);
   applyTranslations(currentLang);
 }
